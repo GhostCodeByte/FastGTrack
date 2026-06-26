@@ -191,7 +191,7 @@ jobs:
           echo "apk_path=${release_apk}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.next_tag }}
           name: ${{ steps.version.outputs.next_tag }}
