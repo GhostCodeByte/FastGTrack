@@ -91,7 +91,7 @@ jobs:
         run: cargo install cargo-apk --locked --version 0.10.0
 
       - name: Set up Android SDK and NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Cache Android SDK packages
         id: android-sdk-cache
