@@ -78,7 +78,7 @@ jobs:
 
       - name: Cache cargo-apk
         id: cargo-apk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/cargo-apk
@@ -95,7 +95,7 @@ jobs:
 
       - name: Cache Android SDK packages
         id: android-sdk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ env.ANDROID_SDK_ROOT }}/platform-tools
