@@ -32,7 +32,7 @@ export component StatsScreen inherits Rectangle {
         Text {
             x: 0;
             y: 4px;
-            text: "PERIODE";
+            text: "PERIOD";
             color: UiVars.ink-muted;
             font-size: 9px;
             font-weight: 800;
@@ -193,22 +193,15 @@ export component StatsScreen inherits Rectangle {
                         font-size: 36px;
                         font-weight: 900;
                     }
-                    // PR rating dots (font-safe)
-                    HorizontalBox {
+                    Text {
                         x: 16px;
                         y: 74px;
                         width: parent.width - 32px;
                         height: 16px;
-                        spacing: 4px;
-                        padding: 0;
-
-                        for i in [0, 1, 2, 3, 4] : Rectangle {
-                            width: 14px;
-                            height: 14px;
-                            background: i < root.new-prs ? UiVars.accent : transparent;
-                            border-color: UiVars.ink;
-                            border-width: UiVars.border-width;
-                        }
+                        text: root.new-prs == 0 ? "NO PRS YET" : "THIS PERIOD";
+                        color: UiVars.ink;
+                        font-size: 10px;
+                        font-weight: 700;
                     }
                 }
             }

@@ -249,7 +249,7 @@ impl Default for TemplateDraft {
         Self {
             id: None,
             name: String::new(),
-            icon: String::from("chest"),
+            icon: String::from("Bench"),
             assigned_days: Vec::new(),
             exercises: Vec::new(),
         }
@@ -419,6 +419,44 @@ pub struct PersonalRecordRecord {
     pub value: f32,
     pub achieved_at: String,
     pub session_id: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrainingPlanBundle {
+    pub schema_version: i32,
+    pub app: String,
+    pub exported_at: String,
+    pub plans: Vec<TrainingPlan>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrainingPlan {
+    pub name: String,
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub assigned_days: Vec<String>,
+    pub exercises: Vec<TrainingPlanExercise>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrainingPlanExercise {
+    pub name: String,
+    pub muscle_group: Option<String>,
+    pub equipment: Option<String>,
+    pub description: Option<String>,
+    pub set_type: Option<String>,
+    pub weight_type: Option<String>,
+    pub sets: Vec<TrainingPlanSet>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrainingPlanSet {
+    pub reps: Option<i32>,
+    pub duration_seconds: Option<i32>,
+    pub weight: Option<f32>,
+    pub rest_seconds: Option<i32>,
+    pub set_type: Option<String>,
+    pub weight_type: Option<String>,
 }
 
 /// Normalizes a comma-separated string of days into a vector of properly capitalized strings.

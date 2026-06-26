@@ -87,7 +87,7 @@ export component MainWindow inherits Window {
     in property <string> header-date: "MAR 10";
     in property <int> featured-template-id: -1;
     in property <string> featured-template-name: "BUILD YOUR FIRST TEMPLATE";
-    in property <string> featured-template-icon: "chest";
+    in property <string> featured-template-icon: "Bench";
     in property <string> featured-template-meta: "0 EXERCISES - CUSTOM SETUP";
     in property <string> featured-template-detail: "Create a clean session flow, then launch from Home.";
     in property <string> featured-template-cta: "OPEN PLANNER";
@@ -103,7 +103,7 @@ export component MainWindow inherits Window {
     in-out property <string> filter-muscle: "All Muscles";
     in-out property <string> sort-by: "Most Used";
     in-out property <string> template-name: "";
-    in-out property <string> template-icon: "chest";
+    in-out property <string> template-icon: "Bench";
     in-out property <[bool]> template-active-days: [false, false, false, false, false, false, false];
 
     in-out property <string> settings-accent-color: "#F2CF00";
@@ -144,6 +144,8 @@ export component MainWindow inherits Window {
     callback apply-theme-live();
     callback export-all-data();
     callback import-latest-export();
+    callback export-training-plans();
+    callback import-training-plan();
     callback reset-all-data();
 
     dummy-focus := FocusScope {
@@ -235,7 +237,7 @@ export component MainWindow inherits Window {
 
                 open-planner => {
                     root.template-name = "";
-                    root.template-icon = "chest";
+                    root.template-icon = "Bench";
                     root.template-active-days = [false, false, false, false, false, false, false];
                     root.clear-draft();
                     root.selected-tab = 2;
@@ -364,6 +366,8 @@ export component MainWindow inherits Window {
                 apply-theme-live => { root.apply-theme-live(); }
                 export-all-data => { root.export-all-data(); }
                 import-latest-export => { root.import-latest-export(); }
+                export-training-plans => { root.export-training-plans(); }
+                import-training-plan => { root.import-training-plan(); }
                 reset-all-data => { root.reset-all-data(); }
             }
         }
@@ -480,7 +484,7 @@ export component MainWindow inherits Window {
 
                 NavItem {
                     label: "SETTINGS";
-                    glyph: "⚙";
+                    glyph: "C";
                     active: root.selected-tab == 4;
                     tapped => { root.selected-tab = 4; dummy-focus.focus(); }
                 }
@@ -678,7 +682,7 @@ export component MainWindow inherits Window {
 
                 NavItem {
                     label: "SETTINGS";
-                    glyph: "⚙";
+                    glyph: "C";
                     active: false;
                     tapped => {
                         root.is-session-fullscreen = false;

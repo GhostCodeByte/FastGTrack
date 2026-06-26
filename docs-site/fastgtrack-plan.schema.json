@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fastgtrack-docs.vercel.app/fastgtrack-plan.schema.json",
+  "title": "FastGTrack Training Plan Bundle",
+  "type": "object",
+  "required": ["schema_version", "plans"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "app": { "type": "string" },
+    "exported_at": { "type": "string" },
+    "plans": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/plan" }
+    }
+  },
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "required": ["name", "exercises"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "icon": { "type": "string", "enum": ["Bench", "HandStand", "leg", "Run"] },
+        "assigned_days": {
+          "type": "array",
+          "maxItems": 7,
+          "items": { "type": "string" }
+        },
+        "exercises": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 80,
+          "items": { "$ref": "#/$defs/exercise" }
+        }
+      }
+    },
+    "exercise": {
+      "type": "object",
+      "required": ["name", "sets"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "muscle_group": { "type": "string" },
+        "equipment": { "type": "string" },
+        "description": { "type": "string", "maxLength": 1200 },
+        "set_type": { "type": "string", "enum": ["Normal", "To Failure", "Timed", "Dropset", "Warmup"] },
+        "weight_type": { "type": "string", "enum": ["Kg", "Lbs", "Bodyweight", "Assisted", "BW+"] },
+        "sets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/set" }
+        }
+      }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reps": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "duration_seconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+        "weight": { "type": "number", "minimum": 0, "maximum": 2000 },
+        "rest_seconds": { "type": "integer", "minimum": 0, "maximum": 7200 },
+        "set_type": { "type": "string", "enum": ["Normal", "To Failure", "Timed", "Dropset", "Warmup"] },
+        "weight_type": { "type": "string", "enum": ["Kg", "Lbs", "Bodyweight", "Assisted", "BW+"] }
+      }
+    }
+  }
+}

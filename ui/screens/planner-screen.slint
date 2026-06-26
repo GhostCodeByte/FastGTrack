@@ -13,7 +13,7 @@ export component PlannerScreen inherits Rectangle {
     in-out property <string> sort-by: "Most Used";
     in property <string> status-message: "";
     in-out property <string> template-name: "";
-    in-out property <string> template-icon: "chest";
+    in-out property <string> template-icon: "Bench";
     in-out property <[bool]> active-days: [false, false, false, false, false, false, false];
 
     callback search-query-changed();
@@ -685,11 +685,26 @@ export component PlannerScreen inherits Rectangle {
                     }
                 }
 
-                if root.status-message != "" : Text {
-                    horizontal-alignment: center;
-                    text: root.status-message;
-                    color: UiVars.ink-soft;
-                    font-size: 12px;
+                if root.status-message != "" : Rectangle {
+                    horizontal-stretch: 1;
+                    height: 44px;
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        text: root.status-message;
+                        color: UiVars.ink-soft;
+                        font-size: 12px;
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 132px;
+                    background: transparent;
                 }
 
             }

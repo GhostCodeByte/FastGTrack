@@ -4,7 +4,7 @@
 
 No server sync. No waiting. No bloated feature soup. No distractions while you're trying to train.
 
-A lot of fitness apps try to be everything at once: coach, social network, content platform, habit app, and subscription funnel. FastGTrack is intentionally trying to be the opposite — a **fast, focused tool for people who already know how they want to train** and just want to log it with as little friction as possible.
+A lot of fitness apps try to be everything at once: coach, social network, content platform, habit app, and subscription funnel. FastGTrack is intentionally trying to be the opposite: a **fast, focused tool for people who already know how they want to train** and just want to log it with as little friction as possible.
 
 ## Philosophy
 
@@ -12,11 +12,11 @@ FastGTrack is built for lifters who want speed and clarity.
 
 That means:
 
-- **Local-first by default** — your training data lives on your device.
-- **Fast interaction** — logging sets and moving through a workout should feel immediate.
-- **Focused scope** — the app is for tracking training, not trying to replace your judgment.
-- **No fake complexity** — no feed, no fluff, no constant prompts trying to pull your attention away.
-- **Open source and open to feedback** — the project is meant to improve through real use, honest criticism, and community contributions.
+- **Local-first by default** - your training data lives on your device.
+- **Fast interaction** - logging sets and moving through a workout should feel immediate.
+- **Focused scope** - the app is for tracking training, not trying to replace your judgment.
+- **No fake complexity** - no feed, no fluff, no constant prompts trying to pull your attention away.
+- **Open source and open to feedback** - the project is meant to improve through real use, honest criticism, and community contributions.
 
 ## Who it is for
 
@@ -46,17 +46,18 @@ Everything else is secondary.
 
 ## AI / ChatGPT plan import
 
-One feature direction I care about a lot is the ability to **import training plans from ChatGPT directly**.
-
-That already seems more useful to me than most built-in “AI coach” features in existing fitness apps.
+FastGTrack can import local training-plan JSON that you create yourself or generate with an assistant such as ChatGPT.
 
 The idea is simple:
 
 - you create or refine a training plan however you want,
-- you paste or import it into FastGTrack,
-- and the app turns it into something practical you can actually run in the gym.
+- you export it as FastGTrack JSON,
+- you place it in the app import folder,
+- and FastGTrack turns it into a local workout plan you can run in the gym.
 
 FastGTrack is not trying to pretend it knows better than you. It should be a tool that helps you execute your plan quickly.
+
+The supported local JSON format is documented in [`docs/PLAN_JSON_FORMAT.md`](docs/PLAN_JSON_FORMAT.md). A static docs site for the same format lives in [`docs-site/`](docs-site/), including a machine-readable JSON Schema.
 
 ## Built with strong direction, not autopilot
 
@@ -118,11 +119,20 @@ cargo check
 
 There are helper scripts in `scripts/` for Android packaging:
 
-```bash
-./scripts/build-android-apk.sh
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-android-apk.ps1 -Target x86_64-linux-android
 ```
 
-> Depending on your environment, Android tooling and PowerShell may need to be installed and configured.
+> Depending on your environment, Android SDK, Android NDK, Java, Rust targets, and PowerShell may need to be installed and configured.
+
+## Import/export locations
+
+FastGTrack keeps its database in app-private storage. JSON exchange files use the Android app external data folder so you can push and pull them during testing:
+
+- Plan imports: `/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/imports/`
+- Plan exports: `/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/exports/`
+
+The app imports the newest `.json` file in the import folder and exports files named `fastgtrack-plans-YYYYMMDD-HHMMSS.json`.
 
 ## Contributing
 
@@ -137,7 +147,9 @@ If you want to help, useful contributions include:
 - improving Android usability,
 - and helping shape ChatGPT/import-based workout creation.
 
-If you open an issue or pull request, clarity and honesty are more useful than trying to be polite. If something feels slow, confusing, unnecessary, or badly designed, that kind of feedback is valuable.
+Before opening a pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md). Security and private-data handling notes are in [`SECURITY.md`](SECURITY.md). Asset and dataset notices are tracked in [`NOTICE.md`](NOTICE.md).
+
+Release steps and signing requirements are documented in [`RELEASE.md`](RELEASE.md).
 
 ## Roadmap direction
 
@@ -151,9 +163,10 @@ The exact roadmap will evolve, but the general direction is:
 
 ## Links
 
-- **Repository:** _add your GitHub repository link here_
-- **Android build / releases:** _add your GitHub release or APK link here_
+- **Repository:** <https://github.com/GhostCodeByte/FastGTrack>
+- **Android build / releases:** <https://github.com/GhostCodeByte/FastGTrack/releases>
+- **Training plan JSON docs:** see [`docs/PLAN_JSON_FORMAT.md`](docs/PLAN_JSON_FORMAT.md) and [`docs-site/`](docs-site/) until the public Vercel URL is linked.
 
----
+## License
 
-If FastGTrack sounds useful to you, feel free to test it, contribute, or send blunt feedback.
+FastGTrack is licensed under the MIT License. See [`LICENSE`](LICENSE).

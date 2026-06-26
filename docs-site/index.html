@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FastGTrack Training Plan JSON</title>
+    <meta name="description" content="FastGTrack local training plan JSON format for agent-generated workout plans.">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div class="brand">
+          <h1>FastGTrack Training Plan JSON</h1>
+          <div class="version">schema 1</div>
+        </div>
+        <p class="summary">
+          Generate a plan with ChatGPT or another agent, save the JSON locally, and import it into FastGTrack. The app stays offline and stores everything on the device.
+        </p>
+      </header>
+
+      <main>
+        <div>
+          <section id="example">
+            <h2>Example</h2>
+            <pre><code>{
+  "schema_version": 1,
+  "app": "FastGTrack",
+  "exported_at": "2026-06-19 12:00",
+  "plans": [
+    {
+      "name": "Push Day Hypertrophy",
+      "icon": "Bench",
+      "assigned_days": ["Monday", "Thursday"],
+      "exercises": [
+        {
+          "name": "Bench Press",
+          "muscle_group": "Chest",
+          "equipment": "Barbell",
+          "description": "Barbell bench press.",
+          "set_type": "Normal",
+          "weight_type": "Kg",
+          "sets": [
+            { "reps": 8, "weight": 80, "rest_seconds": 120 },
+            { "reps": 8, "weight": 80, "rest_seconds": 120 },
+            { "reps": 10, "weight": 72.5, "rest_seconds": 90 }
+          ]
+        }
+      ]
+    }
+  ]
+}</code></pre>
+          </section>
+
+          <section id="rules">
+            <h2>Import rules</h2>
+            <ul>
+              <li>Use <code>schema_version: 1</code>.</li>
+              <li>Imports are additive; existing history is not deleted.</li>
+              <li>Exercises are matched by name, case-insensitively.</li>
+              <li>Unknown exercise names become local custom exercises.</li>
+              <li>One exercise cannot mix multiple set types or weight types.</li>
+              <li>Plan JSON files larger than 1 MB are rejected.</li>
+            </ul>
+            <h3>Android import folder</h3>
+            <pre><code>/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/imports/</code></pre>
+          </section>
+
+          <section id="fields">
+            <h2>Fields</h2>
+            <table class="fields">
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Required</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>plans[].name</code></td><td>yes</td><td>1 to 80 characters.</td></tr>
+                <tr><td><code>plans[].icon</code></td><td>no</td><td><code>Bench</code>, <code>HandStand</code>, <code>leg</code>, or <code>Run</code>.</td></tr>
+                <tr><td><code>assigned_days</code></td><td>no</td><td>Weekday names or short names, max 7.</td></tr>
+                <tr><td><code>exercises[].name</code></td><td>yes</td><td>Existing names are reused; unknown names are created.</td></tr>
+                <tr><td><code>muscle_group</code></td><td>no</td><td>Example: <code>Chest</code>, <code>Upper Back</code>, <code>Legs</code>.</td></tr>
+                <tr><td><code>equipment</code></td><td>no</td><td>Example: <code>Barbell</code>, <code>Dumbbell</code>, <code>Machine</code>.</td></tr>
+                <tr><td><code>set_type</code></td><td>no</td><td><code>Normal</code>, <code>To Failure</code>, <code>Timed</code>, <code>Dropset</code>, <code>Warmup</code>.</td></tr>
+                <tr><td><code>weight_type</code></td><td>no</td><td><code>Kg</code>, <code>Lbs</code>, <code>Bodyweight</code>, <code>Assisted</code>, <code>BW+</code>.</td></tr>
+                <tr><td><code>sets[].reps</code></td><td>no</td><td>Integer from 1 to 1000.</td></tr>
+                <tr><td><code>sets[].weight</code></td><td>no</td><td>Number from 0 to 2000.</td></tr>
+                <tr><td><code>sets[].duration_seconds</code></td><td>no</td><td>Use for timed exercises.</td></tr>
+                <tr><td><code>sets[].rest_seconds</code></td><td>no</td><td>Defaults to 90 when omitted.</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section id="prompt">
+            <h2>Agent prompt</h2>
+            <pre><code>Create a FastGTrack training plan JSON file using schema_version 1.
+Return only valid JSON. Use Kg. Use known exercise names when possible.
+Create one plan with 4 training days, 5 exercises per day, and 3 sets per exercise.
+Follow the documented fields and validation limits.</code></pre>
+          </section>
+        </div>
+
+        <aside class="side">
+          <h2>Files</h2>
+          <a href="/fastgtrack-plan.schema.json">JSON Schema</a>
+          <a href="#example">Example JSON</a>
+          <a href="#rules">Import rules</a>
+          <a href="#fields">Field reference</a>
+          <a href="#prompt">Agent prompt</a>
+        </aside>
+      </main>
+
+      <footer>
+        FastGTrack is local-first. The docs describe the file format only; the app does not call an AI service.
+      </footer>
+    </div>
+  </body>
+</html>

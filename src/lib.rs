@@ -9,15 +9,17 @@ use chrono::{Datelike, Local, NaiveDate};
 use db::Database;
 use models::{
     ActiveExercise, ActiveSet, ActiveWorkout, AppExportBundle, SetType, TemplateDraft,
-    TemplateDraftExercise, WeightType, format_duration, format_relative_day, format_set_actual,
-    format_set_plan, normalize_days,
+    TemplateDraftExercise, TrainingPlanBundle, WeightType, format_duration, format_relative_day,
+    format_set_actual, format_set_plan, normalize_days,
 };
+#[cfg(not(target_os = "android"))]
+use settings::app_storage_dir;
 use settings::{
-    AppSettings, app_storage_dir, ensure_storage_dirs, exports_dir, latest_json_file,
-    load_settings, normalize_hex_color, save_settings, timestamped_file,
+    AppSettings, ensure_storage_dirs, exports_dir, imports_dir, latest_json_file, load_settings,
+    normalize_hex_color, save_settings, timestamped_file,
 };
 #[cfg(target_os = "android")]
-use settings::set_app_storage_dir;
+use settings::{set_app_storage_dir, set_file_exchange_dir};
 use slint::{ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
@@ -97,6 +99,10 @@ fn android_main(app: slint::android::AndroidApp) {
         .unwrap_or_else(|| PathBuf::from("/data/local/tmp"))
         .join("FastGTrack");
     set_app_storage_dir(&storage_dir);
+
+    if let Some(external_dir) = app.external_data_path() {
+        set_file_exchange_dir(external_dir.join("FastGTrack"));
+    }
 
     let database_path = storage_dir.join("fastgtrack.db");
 
@@ -230,6 +236,20 @@ fn write_bundle(path: &PathBuf, bundle: &AppExportBundle) -> Result<()> {
 
 fn read_bundle(path: &PathBuf) -> Result<AppExportBundle> {
     let json = fs::read_to_string(path)?;
+    Ok(serde_json::from_str(&json)?)
+}
+
+fn write_training_plan_bundle(path: &PathBuf, bundle: &TrainingPlanBundle) -> Result<()> {
+    let json = serde_json::to_string_pretty(bundle)?;
+    fs::write(path, json)?;
+    Ok(())
+}
+
+fn read_training_plan_bundle(path: &PathBuf) -> Result<TrainingPlanBundle> {
+    let json = fs::read_to_string(path)?;
+    if json.len() > 1_000_000 {
+        anyhow::bail!("training plan JSON is larger than 1 MB");
+    }
     Ok(serde_json::from_str(&json)?)
 }
 
@@ -377,6 +397,55 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             Ok(())
         })();
         with_partial_refresh(&weak, &state_for_import, outcome, |ui, state| {
+            sync_settings_ui(ui, state);
+            refresh_status(ui, state);
+        });
+    });
+
+    let weak = ui.as_weak();
+    let state_for_plan_export = state.clone();
+    ui.on_export_training_plans(move || {
+        let outcome = (|| -> Result<()> {
+            let mut state = state_for_plan_export.borrow_mut();
+            let path = timestamped_file(exports_dir(), "fastgtrack-plans");
+            let bundle = state.db.export_training_plans()?;
+            write_training_plan_bundle(&path, &bundle)?;
+            state.last_export_label = path.display().to_string();
+            state.status_message = format!("Exported training plans to {}", path.display());
+            if let Some(ui) = weak.upgrade() {
+                sync_settings_ui(&ui, &state);
+            }
+            Ok(())
+        })();
+        with_partial_refresh(&weak, &state_for_plan_export, outcome, |ui, state| {
+            sync_settings_ui(ui, state);
+            refresh_status(ui, state);
+        });
+    });
+
+    let weak = ui.as_weak();
+    let state_for_plan_import = state.clone();
+    ui.on_import_training_plan(move || {
+        let outcome = (|| -> Result<()> {
+            let mut state = state_for_plan_import.borrow_mut();
+            let dir = imports_dir();
+            let path = latest_json_file(dir.clone())
+                .with_context(|| format!("no plan JSON found in {}", dir.display()))?;
+            let bundle = read_training_plan_bundle(&path)?;
+            let imported = state.db.import_training_plans(&bundle)?;
+            state.last_export_label = path.display().to_string();
+            state.status_message = format!(
+                "Imported {} training plan(s) from {}",
+                imported,
+                path.display()
+            );
+            if let Some(ui) = weak.upgrade() {
+                sync_settings_ui(&ui, &state);
+                refresh_ui(&ui, &mut state)?;
+            }
+            Ok(())
+        })();
+        with_partial_refresh(&weak, &state_for_plan_import, outcome, |ui, state| {
             sync_settings_ui(ui, state);
             refresh_status(ui, state);
         });
@@ -599,7 +668,7 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
         })();
         if let Some(ui_instance) = weak.upgrade() {
             ui_instance.set_template_name("".into());
-            ui_instance.set_template_icon("chest".into());
+            ui_instance.set_template_icon("Bench".into());
             ui_instance.set_template_active_days(slint::ModelRc::new(slint::VecModel::from(
                 vec![false; 7],
             )));
@@ -631,7 +700,7 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
         })();
         if let Some(ui_instance) = weak.upgrade() {
             ui_instance.set_template_name("".into());
-            ui_instance.set_template_icon("chest".into());
+            ui_instance.set_template_icon("Bench".into());
             ui_instance.set_template_active_days(slint::ModelRc::new(slint::VecModel::from(
                 vec![false; 7],
             )));
@@ -1157,7 +1226,7 @@ fn refresh_home(ui: &MainWindow, state: &AppState) -> Result<()> {
         vec![TemplateCard {
             id: -1,
             name: "Build your first plan".into(),
-            icon: "chest".into(),
+            icon: "Bench".into(),
             days: "".into(),
             info: "".into(),
             created_at: "".into(),
@@ -1260,7 +1329,7 @@ fn refresh_home(ui: &MainWindow, state: &AppState) -> Result<()> {
     } else {
         ui.set_featured_template_id(-1);
         ui.set_featured_template_name("REST DAY".into());
-        ui.set_featured_template_icon("chest".into());
+        ui.set_featured_template_icon("Bench".into());
         ui.set_featured_template_meta("".into());
         ui.set_featured_template_detail(
             "Nothing here today. Keep your day off or add a plan for today.".into(),
@@ -1635,7 +1704,7 @@ fn week_progress_rows(
             let trained = session_for_day.is_some();
             let icon = session_for_day
                 .map(|s| s.icon.clone())
-                .unwrap_or_else(|| "chest".to_string());
+                .unwrap_or_else(|| "Bench".to_string());
 
             WeekdayProgress {
                 label: short.into(),

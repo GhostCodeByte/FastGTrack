@@ -3,6 +3,7 @@ name = "fastgtrack"
 version = "0.1.0"
 edition = "2024"
 build = "build.rs"
+license = "MIT"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -27,7 +28,7 @@ slint-build = "1.15.1"
 
 [package.metadata.android]
 package = "com.fastgtrack.app"
-apk_name = "fastgtrack-debug"
+apk_name = "fastgtrack"
 build_targets = ["x86_64-linux-android", "aarch64-linux-android"]
 assets = "exercises"
 
@@ -38,7 +39,7 @@ target_sdk_version = 36
 [package.metadata.android.application]
 label = "FastGTrack"
 theme = "@android:style/Theme.DeviceDefault.NoActionBar"
-debuggable = true
+debuggable = false
 extract_native_libs = true
 
 [package.metadata.android.application.activity]

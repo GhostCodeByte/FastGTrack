@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check Rust
+        run: cargo check
+
+      - name: Validate docs site
+        shell: pwsh
+        run: |
+          npm run build
+          node -e "const fs=require('fs'); JSON.parse(fs.readFileSync('docs-site/fastgtrack-plan.schema.json','utf8')); JSON.parse(fs.readFileSync('vercel.json','utf8')); console.log('docs config ok')"
+

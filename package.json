@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node -e \"console.log('FastGTrack docs site ready')\""
+  }
+}

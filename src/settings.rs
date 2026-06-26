@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "android")]
 static STORAGE_DIR_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
+#[cfg(target_os = "android")]
+static FILE_EXCHANGE_DIR_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -47,9 +49,23 @@ pub fn app_storage_dir() -> PathBuf {
         .join("FastGTrack")
 }
 
+pub fn file_exchange_dir() -> PathBuf {
+    #[cfg(target_os = "android")]
+    if let Some(path) = FILE_EXCHANGE_DIR_OVERRIDE.get() {
+        return path.clone();
+    }
+
+    app_storage_dir()
+}
+
 #[cfg(target_os = "android")]
 pub fn set_app_storage_dir(path: impl AsRef<Path>) {
     let _ = STORAGE_DIR_OVERRIDE.set(path.as_ref().to_path_buf());
+}
+
+#[cfg(target_os = "android")]
+pub fn set_file_exchange_dir(path: impl AsRef<Path>) {
+    let _ = FILE_EXCHANGE_DIR_OVERRIDE.set(path.as_ref().to_path_buf());
 }
 
 pub fn settings_path() -> PathBuf {
@@ -57,12 +73,17 @@ pub fn settings_path() -> PathBuf {
 }
 
 pub fn exports_dir() -> PathBuf {
-    app_storage_dir().join("exports")
+    file_exchange_dir().join("exports")
+}
+
+pub fn imports_dir() -> PathBuf {
+    file_exchange_dir().join("imports")
 }
 
 pub fn ensure_storage_dirs() -> Result<()> {
     fs::create_dir_all(app_storage_dir()).context("failed to create app storage dir")?;
     fs::create_dir_all(exports_dir()).context("failed to create export dir")?;
+    fs::create_dir_all(imports_dir()).context("failed to create import dir")?;
     Ok(())
 }
 

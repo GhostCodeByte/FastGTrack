@@ -162,7 +162,7 @@ export component WorkoutScreen inherits Rectangle {
                     overflow: elide;
                 }
 
-                // Done checkbox (yellow with checkmark if badge == "Done")
+                // Done checkbox (yellow with X if badge == "Done")
                 Rectangle {
                     x: parent.width - 36px;
                     y: 10px;
@@ -173,7 +173,7 @@ export component WorkoutScreen inherits Rectangle {
                     border-width: UiVars.border-width;
 
                     if ex.badge == "Done" : Text {
-                        text: "\u{2713}";
+                        text: "X";
                         color: UiVars.ink;
                         font-size: 14px;
                         font-weight: 900;
@@ -252,7 +252,7 @@ export component WorkoutScreen inherits Rectangle {
                             }
 
                             // Exercise-level done checkbox
-                            // Yellow + checkmark when ALL sets of this exercise are completed
+                            // Yellow + X when ALL sets of this exercise are completed
                             // (badge == "Done" on the current WorkoutExerciseRow means all sets done)
                             Rectangle {
                                 x: parent.width - 32px;
@@ -270,7 +270,7 @@ export component WorkoutScreen inherits Rectangle {
 
                                 if root.workout-exercises.length > root.current-exercise-index
                                    && root.workout-exercises[root.current-exercise-index].badge == "Done" : Text {
-                                    text: "\u{2713}";
+                                    text: "X";
                                     color: UiVars.ink;
                                     font-size: 14px;
                                     font-weight: 900;
@@ -486,7 +486,7 @@ export component WorkoutScreen inherits Rectangle {
                                 border-width: UiVars.border-width;
 
                                 if (row.status == "Done" || row.status == "PR") : Text {
-                                    text: "\u{2713}";
+                                    text: "X";
                                     color: UiVars.ink;
                                     font-size: 14px;
                                     font-weight: 900;
@@ -653,7 +653,7 @@ export component WorkoutScreen inherits Rectangle {
                     border-width: UiVars.border-width;
 
                     if ex.badge == "Done" : Text {
-                        text: "\u{2713}";
+                        text: "X";
                         color: UiVars.ink;
                         font-size: 14px;
                         font-weight: 900;

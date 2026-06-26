@@ -1,225 +1,120 @@
 import { ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
 import { UiVars } from "../theme.slint";
-import { SectionLabel, SmallNote, ActionButton, BrutalistDropdown } from "../components.slint";
-
-component SettingsCard inherits Rectangle {
-    in property <color> fill: UiVars.surface;
-
-    background: root.fill;
-    border-color: UiVars.ink;
-    border-width: UiVars.border-width;
-    drop-shadow-color: UiVars.ink;
-    drop-shadow-offset-x: 3px;
-    drop-shadow-offset-y: 3px;
-    drop-shadow-blur: 0px;
-}
+import { BrutalistDropdown } from "../components.slint";
 
 component SettingsSectionHeading inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
 
-    height: 40px;
+    height: 32px;
     background: transparent;
 
     Text {
         x: 0;
-        y: 0;
         width: parent.width * 0.62;
         height: parent.height;
         text: root.title;
         color: UiVars.ink;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 900;
-        letter-spacing: 1.2px;
+        letter-spacing: 1.4px;
         vertical-alignment: center;
-        wrap: word-wrap;
+        overflow: elide;
     }
 
     Text {
-        x: parent.width - 118px;
-        y: 2px;
-        width: 118px;
-        height: parent.height - 4px;
+        x: parent.width - 128px;
+        width: 128px;
+        height: parent.height;
         text: root.subtitle;
-        color: UiVars.ink-soft;
-        font-size: 9px;
+        color: UiVars.ink-muted;
+        font-size: 8px;
         font-weight: 800;
-        letter-spacing: 1.6px;
+        letter-spacing: 1.2px;
         horizontal-alignment: right;
         vertical-alignment: center;
         wrap: word-wrap;
     }
 }
 
-component SettingsThemeButton inherits Rectangle {
-    in property <string> label;
-    in property <string> icon;
-    in property <bool> active: false;
-    callback pressed;
-
-    background: root.active ? UiVars.accent : UiVars.surface;
+component SettingsListCard inherits Rectangle {
+    background: UiVars.surface;
     border-color: UiVars.ink;
     border-width: UiVars.border-width;
-
-    Text {
-        x: 12px;
-        width: parent.width - 44px;
-        height: parent.height;
-        text: root.label;
-        color: UiVars.ink;
-        font-size: 12px;
-        font-weight: 900;
-        letter-spacing: 1px;
-        vertical-alignment: center;
-    }
-
-    Text {
-        x: parent.width - 28px;
-        width: 20px;
-        height: parent.height;
-        text: root.icon;
-        color: UiVars.ink;
-        font-size: 16px;
-        font-weight: 800;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    TouchArea {
-        clicked => { root.pressed(); }
-    }
 }
 
-component SettingsColorChip inherits Rectangle {
-    in property <color> swatch;
-    in property <bool> active: false;
-    callback pressed;
-
-    width: 34px;
-    height: 34px;
-    background: root.swatch;
-    border-color: UiVars.ink;
-    border-width: root.active ? 3px : UiVars.border-width;
-    drop-shadow-color: root.active ? UiVars.ink : transparent;
-    drop-shadow-offset-x: root.active ? 2px : 0px;
-    drop-shadow-offset-y: root.active ? 2px : 0px;
-    drop-shadow-blur: 0px;
-
-    TouchArea {
-        clicked => { root.pressed(); }
-    }
+component SettingsDivider inherits Rectangle {
+    height: 1px;
+    background: UiVars.quiet-stroke;
 }
 
-component SettingsTextField inherits Rectangle {
-    in property <string> label;
-    in-out property <string> value;
-    in property <string> placeholder: "";
-    callback value-edited;
+component SettingsDot inherits Rectangle {
+    in property <color> fill: UiVars.accent;
 
-    height: 74px;
-    background: transparent;
-
-    Text {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: 18px;
-        text: root.label;
-        color: UiVars.ink-soft;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 1.4px;
-        vertical-alignment: center;
-    }
-
-    Rectangle {
-        y: 24px;
-        width: parent.width;
-        height: 42px;
-        background: UiVars.surface;
-        border-color: input.has-focus ? UiVars.accent : UiVars.ink;
-        border-width: UiVars.border-width;
-
-        input := TextInput {
-            x: 12px;
-            width: parent.width - 24px;
-            height: parent.height;
-            text <=> root.value;
-            color: UiVars.ink;
-            font-size: 13px;
-            font-weight: 800;
-            vertical-alignment: center;
-            single-line: true;
-            edited => { root.value-edited(); }
-        }
-
-        if root.value == "" : Text {
-            x: 12px;
-            width: parent.width - 24px;
-            height: parent.height;
-            text: root.placeholder;
-            color: UiVars.ink-muted;
-            font-size: 13px;
-            font-weight: 700;
-            vertical-alignment: center;
-        }
-    }
+    width: 7px;
+    height: 7px;
+    border-radius: 3.5px;
+    background: root.fill;
 }
 
-component SettingsValueField inherits Rectangle {
+component SettingsValueRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <string> unit: "";
     in-out property <string> value;
     in property <string> placeholder: "";
 
-    height: 72px;
-    background: UiVars.surface;
-    border-color: UiVars.ink;
-    border-width: UiVars.border-width;
+    height: 58px;
+    background: transparent;
+
+    SettingsDot {
+        x: 12px;
+        y: 15px;
+    }
 
     Text {
-        x: 12px;
-        y: 10px;
-        width: parent.width - 128px;
+        x: 28px;
+        y: 9px;
+        width: parent.width - 126px;
         height: 18px;
         text: root.label;
         color: UiVars.ink;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 900;
-        letter-spacing: 0.9px;
+        letter-spacing: 0.8px;
         vertical-alignment: center;
+        overflow: elide;
     }
 
     Text {
-        x: 12px;
+        x: 28px;
         y: 28px;
-        width: parent.width - 128px;
-        height: 26px;
+        width: parent.width - 126px;
+        height: 20px;
         text: root.hint;
-        color: UiVars.ink-soft;
+        color: UiVars.ink-muted;
         font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.8px;
-        wrap: word-wrap;
+        font-weight: 650;
+        vertical-alignment: top;
+        overflow: elide;
     }
 
     Rectangle {
-        x: parent.width - 96px;
-        y: 14px;
-        width: 82px;
-        height: 42px;
+        x: parent.width - 90px;
+        y: 12px;
+        width: 76px;
+        height: 34px;
         background: UiVars.surface;
         border-color: input.has-focus ? UiVars.accent : UiVars.ink;
         border-width: UiVars.border-width;
 
         input := TextInput {
-            x: 8px;
-            width: parent.width - (root.unit == "" ? 16px : 34px);
+            x: 7px;
+            width: parent.width - (root.unit == "" ? 14px : 34px);
             height: parent.height;
             text <=> root.value;
             color: UiVars.ink;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 900;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -227,24 +122,24 @@ component SettingsValueField inherits Rectangle {
         }
 
         if root.value == "" : Text {
-            x: 8px;
-            width: parent.width - (root.unit == "" ? 16px : 34px);
+            x: 7px;
+            width: parent.width - (root.unit == "" ? 14px : 34px);
             height: parent.height;
             text: root.placeholder;
             color: UiVars.ink-muted;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 800;
             horizontal-alignment: right;
             vertical-alignment: center;
         }
 
         if root.unit != "" : Text {
-            x: parent.width - 22px;
-            width: 16px;
+            x: parent.width - 24px;
+            width: 18px;
             height: parent.height;
             text: root.unit;
-            color: UiVars.ink-soft;
-            font-size: 9px;
+            color: UiVars.ink-muted;
+            font-size: 8px;
             font-weight: 800;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -252,97 +147,176 @@ component SettingsValueField inherits Rectangle {
     }
 }
 
-component SettingsValueDropdownField inherits Rectangle {
+component SettingsDropdownRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <[string]> model;
     in-out property <string> value;
 
-    height: 72px;
-    background: UiVars.surface;
-    border-color: UiVars.ink;
-    border-width: UiVars.border-width;
+    height: 58px;
+    background: transparent;
+
+    SettingsDot {
+        x: 12px;
+        y: 15px;
+    }
 
     Text {
-        x: 12px;
-        y: 10px;
-        width: parent.width - 128px;
+        x: 28px;
+        y: 9px;
+        width: parent.width - 126px;
         height: 18px;
         text: root.label;
         color: UiVars.ink;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 900;
-        letter-spacing: 0.9px;
+        letter-spacing: 0.8px;
         vertical-alignment: center;
+        overflow: elide;
     }
 
     Text {
-        x: 12px;
+        x: 28px;
         y: 28px;
-        width: parent.width - 128px;
-        height: 26px;
+        width: parent.width - 126px;
+        height: 20px;
         text: root.hint;
-        color: UiVars.ink-soft;
+        color: UiVars.ink-muted;
         font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.8px;
-        wrap: word-wrap;
+        font-weight: 650;
+        vertical-alignment: top;
+        overflow: elide;
     }
 
     BrutalistDropdown {
-        x: parent.width - 96px;
-        y: 14px;
-        width: 82px;
-        height: 42px;
+        x: parent.width - 90px;
+        y: 12px;
+        width: 76px;
+        height: 34px;
         model: root.model;
         current-value <=> root.value;
     }
 }
 
-component SettingsActionTile inherits Rectangle {
+component SettingsTextRow inherits Rectangle {
     in property <string> label;
-    in property <string> detail: "";
-    in property <color> fill: UiVars.surface;
-    in property <color> text-color: UiVars.ink;
-    callback pressed;
+    in-out property <string> value;
+    in property <string> placeholder: "";
+    callback value-edited;
 
-    background: root.fill;
-    border-color: UiVars.ink;
-    border-width: UiVars.border-width;
-    drop-shadow-color: UiVars.ink;
-    drop-shadow-offset-x: 3px;
-    drop-shadow-offset-y: 3px;
-    drop-shadow-blur: 0px;
+    height: 50px;
+    background: transparent;
 
-    Text {
-        x: 10px;
-        y: root.detail == "" ? 0px : 16px;
-        width: parent.width - 20px;
-        height: root.detail == "" ? parent.height : 26px;
-        text: root.label;
-        color: root.text-color;
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: 0.9px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        wrap: word-wrap;
+    SettingsDot {
+        x: 12px;
+        y: 18px;
+        fill: UiVars.ink-muted;
     }
 
-    if root.detail != "" : Text {
-        x: 10px;
-        y: parent.height - 28px;
-        width: parent.width - 20px;
+    Text {
+        x: 28px;
+        y: 0;
+        width: parent.width - 160px;
+        height: parent.height;
+        text: root.label;
+        color: UiVars.ink;
+        font-size: 10px;
+        font-weight: 850;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Rectangle {
+        x: parent.width - 126px;
+        y: 8px;
+        width: 112px;
+        height: 34px;
+        background: UiVars.surface;
+        border-color: input.has-focus ? UiVars.accent : UiVars.quiet-stroke;
+        border-width: 1px;
+
+        input := TextInput {
+            x: 8px;
+            width: parent.width - 16px;
+            height: parent.height;
+            text <=> root.value;
+            color: UiVars.ink;
+            font-size: 11px;
+            font-weight: 800;
+            vertical-alignment: center;
+            single-line: true;
+            edited => { root.value-edited(); }
+        }
+
+        if root.value == "" : Text {
+            x: 8px;
+            width: parent.width - 16px;
+            height: parent.height;
+            text: root.placeholder;
+            color: UiVars.ink-muted;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component SettingsActionRow inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <string> value: "";
+    in property <bool> destructive: false;
+    callback pressed;
+
+    height: 52px;
+    background: transparent;
+
+    SettingsDot {
+        x: 12px;
+        y: 15px;
+        fill: root.destructive ? #FF5A36 : UiVars.accent;
+    }
+
+    Text {
+        x: 28px;
+        y: 8px;
+        width: parent.width - 116px;
+        height: 18px;
+        text: root.label;
+        color: root.destructive ? #FF5A36 : UiVars.ink;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Text {
+        x: 28px;
+        y: 27px;
+        width: parent.width - 116px;
         height: 18px;
         text: root.detail;
-        color: root.text-color;
-        opacity: 0.72;
-        font-size: 8px;
-        font-weight: 700;
-        letter-spacing: 0.7px;
-        horizontal-alignment: center;
+        color: UiVars.ink-muted;
+        font-size: 9px;
+        font-weight: 650;
         vertical-alignment: center;
-        wrap: word-wrap;
+        overflow: elide;
+    }
+
+    Text {
+        x: parent.width - 82px;
+        y: 0;
+        width: 68px;
+        height: parent.height;
+        text: root.value == "" ? ">" : root.value;
+        color: root.destructive ? #FF5A36 : UiVars.ink;
+        font-size: root.value == "" ? 16px : 10px;
+        font-weight: 900;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
     }
 
     TouchArea {
@@ -350,39 +324,154 @@ component SettingsActionTile inherits Rectangle {
     }
 }
 
-component SettingsInfoCard inherits Rectangle {
+component SettingsInfoRow inherits Rectangle {
     in property <string> label;
     in property <string> value;
 
-    height: 78px;
-    background: UiVars.surface;
-    border-color: UiVars.ink;
-    border-width: UiVars.border-width;
+    height: 48px;
+    background: transparent;
 
-    Text {
+    SettingsDot {
         x: 12px;
-        y: 10px;
-        width: parent.width - 24px;
-        height: 18px;
-        text: root.label;
-        color: UiVars.ink-soft;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        vertical-alignment: center;
+        y: 15px;
+        fill: UiVars.ink-muted;
     }
 
     Text {
-        x: 12px;
-        y: 30px;
-        width: parent.width - 24px;
-        height: parent.height - 40px;
+        x: 28px;
+        y: 8px;
+        width: parent.width - 42px;
+        height: 16px;
+        text: root.label;
+        color: UiVars.ink-muted;
+        font-size: 9px;
+        font-weight: 850;
+        letter-spacing: 1px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Text {
+        x: 28px;
+        y: 25px;
+        width: parent.width - 42px;
+        height: 18px;
         text: root.value;
         color: UiVars.ink;
         font-size: 10px;
         font-weight: 700;
-        wrap: word-wrap;
-        vertical-alignment: top;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component SettingsColorRow inherits Rectangle {
+    in-out property <string> accent-color;
+    callback apply-theme-live;
+
+    height: 58px;
+    background: transparent;
+
+    SettingsDot {
+        x: 12px;
+        y: 15px;
+    }
+
+    Text {
+        x: 28px;
+        y: 8px;
+        width: parent.width - 42px;
+        height: 18px;
+        text: "Accent color";
+        color: UiVars.ink;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.8px;
+        vertical-alignment: center;
+    }
+
+    HorizontalBox {
+        x: 28px;
+        y: 31px;
+        width: parent.width - 42px;
+        height: 18px;
+        padding: 0;
+        spacing: 10px;
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #F2CF00;
+            border-color: root.accent-color == "#F2CF00" || root.accent-color == "#f2cf00" ? UiVars.ink : UiVars.quiet-stroke;
+            border-width: root.accent-color == "#F2CF00" || root.accent-color == "#f2cf00" ? UiVars.border-width : 1px;
+
+            TouchArea {
+                clicked => {
+                    root.accent-color = "#F2CF00";
+                    root.apply-theme-live();
+                }
+            }
+        }
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #FF5A36;
+            border-color: root.accent-color == "#FF5A36" || root.accent-color == "#ff5a36" ? UiVars.ink : UiVars.quiet-stroke;
+            border-width: root.accent-color == "#FF5A36" || root.accent-color == "#ff5a36" ? UiVars.border-width : 1px;
+
+            TouchArea {
+                clicked => {
+                    root.accent-color = "#FF5A36";
+                    root.apply-theme-live();
+                }
+            }
+        }
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #36E85A;
+            border-color: root.accent-color == "#36E85A" || root.accent-color == "#36e85a" ? UiVars.ink : UiVars.quiet-stroke;
+            border-width: root.accent-color == "#36E85A" || root.accent-color == "#36e85a" ? UiVars.border-width : 1px;
+
+            TouchArea {
+                clicked => {
+                    root.accent-color = "#36E85A";
+                    root.apply-theme-live();
+                }
+            }
+        }
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #4468F1;
+            border-color: root.accent-color == "#4468F1" || root.accent-color == "#4468f1" ? UiVars.ink : UiVars.quiet-stroke;
+            border-width: root.accent-color == "#4468F1" || root.accent-color == "#4468f1" ? UiVars.border-width : 1px;
+
+            TouchArea {
+                clicked => {
+                    root.accent-color = "#4468F1";
+                    root.apply-theme-live();
+                }
+            }
+        }
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            background: #D93FE0;
+            border-color: root.accent-color == "#D93FE0" || root.accent-color == "#d93fe0" ? UiVars.ink : UiVars.quiet-stroke;
+            border-width: root.accent-color == "#D93FE0" || root.accent-color == "#d93fe0" ? UiVars.border-width : 1px;
+
+            TouchArea {
+                clicked => {
+                    root.accent-color = "#D93FE0";
+                    root.apply-theme-live();
+                }
+            }
+        }
     }
 }
 
@@ -404,6 +493,8 @@ export component SettingsScreen inherits Rectangle {
     callback apply-theme-live;
     callback export-all-data;
     callback import-latest-export;
+    callback export-training-plans;
+    callback import-training-plan;
     callback reset-all-data;
 
     property <bool> light-mode-active: (root.background-color == "#EFEDE8" || root.background-color == "#efede8") && root.text-color == "#111111";
@@ -417,66 +508,66 @@ export component SettingsScreen inherits Rectangle {
         VerticalBox {
             alignment: start;
             padding-top: UiVars.page-padding;
-            padding-bottom: 34px;
+            padding-bottom: 96px;
             spacing: 16px;
 
             SettingsSectionHeading {
                 horizontal-stretch: 1;
-                title: "WORKOUT DEFAULTS";
-                subtitle: "PERFORMANCE PRESETS";
+                title: "WORKOUT";
+                subtitle: "DEFAULTS";
             }
 
-            Rectangle {
+            SettingsListCard {
                 horizontal-stretch: 1;
-                height: 8px;
-                background: transparent;
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 342px;
+                height: 288px;
 
                 VerticalBox {
-                    x: 0;
-                    y: 0;
                     width: parent.width;
                     height: parent.height;
-                    padding: 12px;
-                    spacing: 10px;
+                    padding: 0;
+                    spacing: 0;
 
-                    SettingsValueField {
+                    SettingsValueRow {
                         horizontal-stretch: 1;
-                        label: "REST TIME BETWEEN SETS";
-                        hint: "Auto-start timer after a completed set.";
+                        label: "Rest timer";
+                        hint: "Starts after each completed set.";
                         unit: "SEC";
                         value <=> root.default-rest;
                         placeholder: "90";
                     }
-
-                    SettingsValueField {
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsValueRow {
                         horizontal-stretch: 1;
-                        label: "DEFAULT SET COUNT";
-                        hint: "Standard volume for newly created exercises.";
-                        unit: "SETS";
+                        label: "Default sets";
+                        hint: "Used when creating a new exercise.";
+                        unit: "SET";
                         value <=> root.set-count;
                         placeholder: "3";
                     }
-
-                    SettingsValueField {
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsValueRow {
                         horizontal-stretch: 1;
-                        label: "REP TARGET RANGE";
-                        hint: "Hypertrophy versus strength default target.";
-                        unit: "REPS";
+                        label: "Rep target";
+                        hint: "Default reps for new planned sets.";
+                        unit: "REP";
                         value <=> root.rep-target;
                         placeholder: "8";
                     }
-
-                    SettingsValueDropdownField {
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
                         horizontal-stretch: 1;
-                        label: "WEIGHT UNIT";
-                        hint: "Primary unit shown in workouts and stats.";
+                        label: "Weight unit";
+                        hint: "Shown in workouts and stats.";
                         model: ["Kg", "Lbs"];
                         value <=> root.weight-unit;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Reset workout defaults";
+                        detail: "Restore rest, sets, reps and units.";
+                        value: "RESET";
+                        pressed => { root.reset-defaults(); }
                     }
                 }
             }
@@ -484,306 +575,176 @@ export component SettingsScreen inherits Rectangle {
             SettingsSectionHeading {
                 horizontal-stretch: 1;
                 title: "APPEARANCE";
-                subtitle: "VISUAL INTERFACE";
+                subtitle: "LOOK & FEEL";
             }
 
-            Rectangle {
+            SettingsListCard {
                 horizontal-stretch: 1;
-                height: 8px;
-                background: transparent;
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 78px;
-
-                SmallNote {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    text: "SYSTEM THEME";
-                }
-
-                SettingsThemeButton {
-                    x: 12px;
-                    y: 30px;
-                    width: parent.width - 24px;
-                    height: 34px;
-                    label: "LIGHT MODE";
-                    icon: "☀";
-                    active: root.light-mode-active;
-                    pressed => {
-                        root.background-color = "#EFEDE8";
-                        root.text-color = "#111111";
-                        root.apply-theme-live();
-                    }
-                }
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 92px;
-
-                SmallNote {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    text: "ACCENT COLOR";
-                }
-
-                HorizontalBox {
-                    x: 12px;
-                    y: 34px;
-                    width: parent.width - 24px;
-                    height: 38px;
-                    padding: 0;
-                    spacing: 10px;
-
-                    SettingsColorChip {
-                        swatch: #F2CF00;
-                        active: root.accent-color == "#F2CF00" || root.accent-color == "#f2cf00";
-                        pressed => {
-                            root.accent-color = "#F2CF00";
-                            root.apply-theme-live();
-                        }
-                    }
-                    SettingsColorChip {
-                        swatch: #FF5A36;
-                        active: root.accent-color == "#FF5A36" || root.accent-color == "#ff5a36";
-                        pressed => {
-                            root.accent-color = "#FF5A36";
-                            root.apply-theme-live();
-                        }
-                    }
-                    SettingsColorChip {
-                        swatch: #36E85A;
-                        active: root.accent-color == "#36E85A" || root.accent-color == "#36e85a";
-                        pressed => {
-                            root.accent-color = "#36E85A";
-                            root.apply-theme-live();
-                        }
-                    }
-                    SettingsColorChip {
-                        swatch: #4468F1;
-                        active: root.accent-color == "#4468F1" || root.accent-color == "#4468f1";
-                        pressed => {
-                            root.accent-color = "#4468F1";
-                            root.apply-theme-live();
-                        }
-                    }
-                    SettingsColorChip {
-                        swatch: #D93FE0;
-                        active: root.accent-color == "#D93FE0" || root.accent-color == "#d93fe0";
-                        pressed => {
-                            root.accent-color = "#D93FE0";
-                            root.apply-theme-live();
-                        }
-                    }
-                }
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 286px;
-
-                SmallNote {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    text: "CUSTOM PALETTE";
-                }
-
-                SettingsTextField {
-                    x: 12px;
-                    y: 28px;
-                    width: parent.width - 24px;
-                    label: "ACCENT HEX";
-                    value <=> root.accent-color;
-                    placeholder: "#F2CF00";
-                    value-edited => { root.apply-theme-live(); }
-                }
-
-                SettingsTextField {
-                    x: 12px;
-                    y: 102px;
-                    width: parent.width - 24px;
-                    label: "BACKGROUND HEX";
-                    value <=> root.background-color;
-                    placeholder: "#EFEDE8";
-                    value-edited => { root.apply-theme-live(); }
-                }
-
-                SettingsTextField {
-                    x: 12px;
-                    y: 176px;
-                    width: parent.width - 24px;
-                    label: "TEXT HEX";
-                    value <=> root.text-color;
-                    placeholder: "#111111";
-                    value-edited => { root.apply-theme-live(); }
-                }
-
-                ActionButton {
-                    x: 12px;
-                    y: 244px;
-                    width: parent.width - 24px;
-                    height: 30px;
-                    label: "RESET APPEARANCE";
-                    outlined: true;
-                    clicked => { root.reset-colors(); }
-                }
-            }
-
-            VerticalBox {
-                horizontal-stretch: 1;
-                spacing: 8px;
-
-                SettingsSectionHeading {
-                    horizontal-stretch: 1;
-                    title: "DATA MANAGEMENT";
-                    subtitle: "PRIVACY & STORAGE";
-                }
-
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: 102px;
-                    background: transparent;
-
-                    HorizontalBox {
-                        x: 0;
-                        y: 0;
-                        width: parent.width;
-                        height: 102px;
-                        padding: 0;
-                        spacing: 10px;
-
-                        SettingsActionTile {
-                            horizontal-stretch: 1;
-                            label: "EXPORT DATA";
-                            detail: "Create a portable local export.";
-                            pressed => { root.export-all-data(); }
-                        }
-
-                        SettingsActionTile {
-                            horizontal-stretch: 1;
-                            label: "IMPORT JSON";
-                            detail: "Restore the newest saved export.";
-                            pressed => { root.import-latest-export(); }
-                        }
-                    }
-                }
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 204px;
+                height: 312px;
 
                 VerticalBox {
-                    x: 0;
-                    y: 0;
                     width: parent.width;
                     height: parent.height;
-                    padding: 12px;
-                    spacing: 10px;
+                    padding: 0;
+                    spacing: 0;
 
-                    SettingsInfoCard {
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Light mode";
+                        detail: root.light-mode-active ? "Current theme" : "Switch to the default light theme.";
+                        value: root.light-mode-active ? "ON" : "SET";
+                        pressed => {
+                            root.background-color = "#EFEDE8";
+                            root.text-color = "#111111";
+                            root.apply-theme-live();
+                        }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsColorRow {
+                        horizontal-stretch: 1;
+                        accent-color <=> root.accent-color;
+                        apply-theme-live => { root.apply-theme-live(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsTextRow {
+                        horizontal-stretch: 1;
+                        label: "Accent hex";
+                        value <=> root.accent-color;
+                        placeholder: "#F2CF00";
+                        value-edited => { root.apply-theme-live(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsTextRow {
+                        horizontal-stretch: 1;
+                        label: "Background hex";
+                        value <=> root.background-color;
+                        placeholder: "#EFEDE8";
+                        value-edited => { root.apply-theme-live(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsTextRow {
+                        horizontal-stretch: 1;
+                        label: "Text hex";
+                        value <=> root.text-color;
+                        placeholder: "#111111";
+                        value-edited => { root.apply-theme-live(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Reset appearance";
+                        detail: "Restore default colors.";
+                        value: "RESET";
+                        pressed => { root.reset-colors(); }
+                    }
+                }
+            }
+
+            SettingsSectionHeading {
+                horizontal-stretch: 1;
+                title: "DATA";
+                subtitle: "LOCAL FILES";
+            }
+
+            SettingsListCard {
+                horizontal-stretch: 1;
+                height: 318px;
+
+                VerticalBox {
+                    width: parent.width;
+                    height: parent.height;
+                    padding: 0;
+                    spacing: 0;
+
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Export backup";
+                        detail: "Settings, plans and history.";
+                        value: "EXPORT";
+                        pressed => { root.export-all-data(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Restore backup";
+                        detail: "Replace local data with latest backup.";
+                        value: "IMPORT";
+                        pressed => { root.import-latest-export(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Export plans";
+                        detail: "Plans only, safe for editing.";
+                        value: "EXPORT";
+                        pressed => { root.export-training-plans(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Import plan";
+                        detail: "Add the newest generated plan.";
+                        value: "IMPORT";
+                        pressed => { root.import-training-plan(); }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsInfoRow {
                         horizontal-stretch: 1;
                         label: "LAST EXPORT";
                         value: root.last-export;
                     }
-
-                    SettingsActionTile {
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
                         horizontal-stretch: 1;
-                        label: "DELETE ALL DATA";
-                        detail: "Delete all local app data at once.";
-                        fill: #FF5A36;
-                        text-color: #111111;
+                        label: "Delete all data";
+                        detail: "Remove local app data from this device.";
+                        value: "DELETE";
+                        destructive: true;
                         pressed => { root.reset-all-data(); }
                     }
                 }
             }
 
-            SettingsCard {
+            SettingsSectionHeading {
                 horizontal-stretch: 1;
-                height: 152px;
+                title: "ABOUT";
+                subtitle: "LOCAL FIRST";
+            }
+
+            SettingsListCard {
+                horizontal-stretch: 1;
+                height: 99px;
 
                 VerticalBox {
-                    x: 0;
-                    y: 0;
                     width: parent.width;
                     height: parent.height;
-                    padding: 12px;
-                    spacing: 10px;
+                    padding: 0;
+                    spacing: 0;
 
-                    SettingsInfoCard {
+                    SettingsInfoRow {
                         horizontal-stretch: 1;
                         label: "PRIVACY";
                         value: "All data stays on this device unless you export it.";
                     }
-                }
-            }
-
-            SettingsCard {
-                horizontal-stretch: 1;
-                height: 188px;
-
-                VerticalBox {
-                    x: 0;
-                    y: 0;
-                    width: parent.width;
-                    height: parent.height;
-                    padding: 12px;
-                    spacing: 8px;
-
-                    SettingsInfoCard {
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsInfoRow {
                         horizontal-stretch: 1;
-                        label: "APP VERSION";
+                        label: "VERSION";
                         value: root.app-version + " | SCHEMA " + root.schema-version;
                     }
-
-                    SettingsInfoCard {
-                        horizontal-stretch: 1;
-                        label: "SYSTEM";
-                        value: "Open source app. No account required.";
-                    }
                 }
             }
 
-            Rectangle {
+            SettingsListCard {
                 horizontal-stretch: 1;
-                height: 120px;
-                background: transparent;
+                height: 54px;
 
-                ActionButton {
-                    x: 0;
-                    y: 0;
+                SettingsActionRow {
                     width: parent.width;
-                    height: 54px;
-                    label: "SAVE ALL CHANGES";
-                    clicked => { root.save-settings(); }
-                }
-
-                HorizontalBox {
-                    x: 0;
-                    y: 66px;
-                    width: parent.width;
-                    height: 54px;
-                    padding: 0;
-                    spacing: 10px;
-
-                    ActionButton {
-                        horizontal-stretch: 1;
-                        label: "RESET COLORS";
-                        outlined: true;
-                        clicked => { root.reset-colors(); }
-                    }
-
-                    ActionButton {
-                        horizontal-stretch: 1;
-                        label: "RESET DEFAULTS";
-                        outlined: true;
-                        clicked => { root.reset-defaults(); }
-                    }
+                    label: "Save changes";
+                    detail: "Apply settings to this device.";
+                    value: "SAVE";
+                    pressed => { root.save-settings(); }
                 }
             }
         }

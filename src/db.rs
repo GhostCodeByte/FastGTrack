@@ -6,11 +6,12 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
     models::{
-        ActiveWorkout, AppExportBundle, Equipment, Exercise, ExerciseRecord, MuscleGroup,
+        ActiveWorkout, AppExportBundle, DraftSet, Equipment, Exercise, ExerciseRecord, MuscleGroup,
         OptimizedExercise, PersonalRecord, PersonalRecordRecord, PlannedSet, PlannedSetRecord,
-        RecordType, ScheduleEntry, SessionSetRecord, SetType, TemplateDraft, TemplateExercise,
-        TemplateExerciseRecord, WeightType, WorkoutSessionRecord, WorkoutSessionSummary,
-        WorkoutTemplate, WorkoutTemplateRecord, now_stamp, weekday_order,
+        RecordType, ScheduleEntry, SessionSetRecord, SetType, TemplateDraft, TemplateDraftExercise,
+        TemplateExercise, TemplateExerciseRecord, TrainingPlan, TrainingPlanBundle,
+        TrainingPlanExercise, TrainingPlanSet, WeightType, WorkoutSessionRecord,
+        WorkoutSessionSummary, WorkoutTemplate, WorkoutTemplateRecord, now_stamp, weekday_order,
     },
     settings::AppSettings,
 };
@@ -171,12 +172,12 @@ impl Database {
         let json = include_str!("../exercises/optimized_exercises.json");
         let exercises: Vec<OptimizedExercise> = serde_json::from_str(json).unwrap_or_default();
 
-        // Remove any user-created exercises and orphaned template data.
+        // Remove legacy starter rows while preserving user-created exercises.
         {
             let conn = self.conn.borrow();
             conn.execute_batch(
                 "PRAGMA foreign_keys = ON;
-                 DELETE FROM exercises WHERE source = 'user' OR source = 'starter';",
+                 DELETE FROM exercises WHERE source = 'starter';",
             )?;
         }
 
@@ -645,6 +646,152 @@ impl Database {
         })
     }
 
+    pub fn export_training_plans(&self) -> Result<TrainingPlanBundle> {
+        let plans = self
+            .list_templates()?
+            .into_iter()
+            .map(|template| TrainingPlan {
+                name: template.name,
+                icon: Some(normalize_plan_icon(&template.icon).to_string()),
+                assigned_days: template.assigned_days,
+                exercises: template
+                    .exercises
+                    .into_iter()
+                    .map(|exercise| {
+                        let first_set = exercise.planned_sets.first();
+                        TrainingPlanExercise {
+                            name: exercise.exercise_name,
+                            muscle_group: None,
+                            equipment: None,
+                            description: None,
+                            set_type: first_set.map(|set| set.set_type.label().to_string()),
+                            weight_type: first_set.map(|set| set.weight_type.label().to_string()),
+                            sets: exercise
+                                .planned_sets
+                                .into_iter()
+                                .map(|set| TrainingPlanSet {
+                                    reps: set.reps,
+                                    duration_seconds: set.duration_seconds,
+                                    weight: set.weight,
+                                    rest_seconds: Some(set.rest_seconds),
+                                    set_type: None,
+                                    weight_type: None,
+                                })
+                                .collect(),
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+
+        Ok(TrainingPlanBundle {
+            schema_version: 1,
+            app: "FastGTrack".to_string(),
+            exported_at: now_stamp(),
+            plans,
+        })
+    }
+
+    pub fn import_training_plans(&self, bundle: &TrainingPlanBundle) -> Result<usize> {
+        validate_plan_bundle(bundle)?;
+        let mut imported = 0;
+
+        for plan in &bundle.plans {
+            let draft = self.training_plan_to_draft(plan)?;
+            self.save_template(&draft)?;
+            imported += 1;
+        }
+
+        Ok(imported)
+    }
+
+    fn training_plan_to_draft(&self, plan: &TrainingPlan) -> Result<TemplateDraft> {
+        let mut exercises = Vec::with_capacity(plan.exercises.len());
+
+        for exercise in &plan.exercises {
+            let exercise_id = self.resolve_or_create_plan_exercise(exercise)?;
+            let set_type = plan_exercise_set_type(exercise);
+            let weight_type = plan_exercise_weight_type(exercise);
+            let sets = exercise
+                .sets
+                .iter()
+                .map(|set| DraftSet {
+                    reps: set.reps,
+                    duration_seconds: set.duration_seconds,
+                    weight: set.weight,
+                    rest_seconds: set.rest_seconds.unwrap_or(90),
+                })
+                .collect();
+
+            exercises.push(TemplateDraftExercise {
+                exercise_id,
+                exercise_name: exercise.name.trim().to_string(),
+                set_type,
+                weight_type,
+                sets,
+            });
+        }
+
+        Ok(TemplateDraft {
+            id: None,
+            name: plan.name.trim().to_string(),
+            icon: normalize_plan_icon(plan.icon.as_deref().unwrap_or("Bench")).to_string(),
+            assigned_days: crate::models::normalize_days(&plan.assigned_days.join(",")),
+            exercises,
+        })
+    }
+
+    fn resolve_or_create_plan_exercise(&self, exercise: &TrainingPlanExercise) -> Result<i64> {
+        let name = exercise.name.trim();
+        if let Some(existing) = self
+            .list_exercises()?
+            .into_iter()
+            .find(|candidate| candidate.name.eq_ignore_ascii_case(name))
+        {
+            return Ok(existing.id);
+        }
+
+        let muscle_group = exercise
+            .muscle_group
+            .as_deref()
+            .map(MuscleGroup::from_label)
+            .unwrap_or(MuscleGroup::Chest);
+        let equipment = exercise
+            .equipment
+            .as_deref()
+            .map(Equipment::from_label)
+            .unwrap_or(Equipment::None);
+        let description = exercise
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("Imported custom exercise.");
+        let is_timed = exercise
+            .sets
+            .iter()
+            .any(|set| set.duration_seconds.is_some());
+        let is_bodyweight = matches!(plan_exercise_weight_type(exercise), WeightType::Bodyweight);
+
+        let conn = self.conn.borrow();
+        conn.execute(
+            "INSERT INTO exercises
+                (name, muscle_group, equipment, description, image_path, is_timed,
+                 is_bodyweight, source, created_at)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, 'user', ?7)",
+            params![
+                name,
+                muscle_group.label(),
+                equipment.label(),
+                description,
+                if is_timed { 1 } else { 0 },
+                if is_bodyweight { 1 } else { 0 },
+                now_stamp(),
+            ],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
     pub fn import_bundle(&self, bundle: &AppExportBundle) -> Result<()> {
         if bundle.schema_version != 1 {
             bail!(
@@ -654,64 +801,77 @@ impl Database {
         }
 
         let mut conn = self.conn.borrow_mut();
-        let tx = conn.transaction()?;
-        tx.execute_batch(
-            "PRAGMA foreign_keys = OFF;
-             DELETE FROM personal_records;
-             DELETE FROM session_sets;
-             DELETE FROM workout_sessions;
-             DELETE FROM planned_sets;
-             DELETE FROM template_exercises;
-             DELETE FROM workout_templates;
-             DELETE FROM exercises;",
-        )?;
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
 
-        for row in &bundle.exercises {
-            tx.execute(
-                "INSERT INTO exercises (id, name, muscle_group, equipment, description, image_path, is_timed, is_bodyweight, source, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                params![row.id, row.name, row.muscle_group, row.equipment, row.description, row.image_path, row.is_timed, row.is_bodyweight, row.source, row.created_at],
+        let import_result = (|| -> Result<()> {
+            let tx = conn.transaction()?;
+            tx.execute_batch(
+                "DELETE FROM personal_records;
+                 DELETE FROM session_sets;
+                 DELETE FROM workout_sessions;
+                 DELETE FROM planned_sets;
+                 DELETE FROM template_exercises;
+                 DELETE FROM workout_templates;
+                 DELETE FROM exercises;",
             )?;
-        }
-        for row in &bundle.workout_templates {
-            tx.execute(
-                "INSERT INTO workout_templates (id, name, icon, assigned_days, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![row.id, row.name, row.icon, row.assigned_days, row.created_at],
-            )?;
-        }
-        for row in &bundle.template_exercises {
-            tx.execute(
-                "INSERT INTO template_exercises (id, template_id, exercise_id, order_index) VALUES (?1, ?2, ?3, ?4)",
-                params![row.id, row.template_id, row.exercise_id, row.order_index],
-            )?;
-        }
-        for row in &bundle.planned_sets {
-            tx.execute(
-                "INSERT INTO planned_sets (id, template_exercise_id, set_number, set_type, reps, duration_seconds, weight, weight_type, rest_seconds) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![row.id, row.template_exercise_id, row.set_number, row.set_type, row.reps, row.duration_seconds, row.weight, row.weight_type, row.rest_seconds],
-            )?;
-        }
-        for row in &bundle.workout_sessions {
-            tx.execute(
-                "INSERT INTO workout_sessions (id, template_id, template_name, icon, started_at, finished_at, duration_seconds, total_volume, pr_count) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![row.id, row.template_id, row.template_name, row.icon, row.started_at, row.finished_at, row.duration_seconds, row.total_volume, row.pr_count],
-            )?;
-        }
-        for row in &bundle.session_sets {
-            tx.execute(
-                "INSERT INTO session_sets (id, session_id, exercise_id, exercise_name, set_number, set_type, reps_actual, weight_actual, weight_type, duration_actual, completed, is_pr, rest_seconds) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
-                params![row.id, row.session_id, row.exercise_id, row.exercise_name, row.set_number, row.set_type, row.reps_actual, row.weight_actual, row.weight_type, row.duration_actual, row.completed, row.is_pr, row.rest_seconds],
-            )?;
-        }
-        for row in &bundle.personal_records {
-            tx.execute(
-                "INSERT INTO personal_records (id, exercise_id, record_type, value, achieved_at, session_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![row.id, row.exercise_id, row.record_type, row.value, row.achieved_at, row.session_id],
-            )?;
-        }
 
-        tx.execute_batch("PRAGMA foreign_keys = ON;")?;
-        tx.commit()?;
-        Ok(())
+            for row in &bundle.exercises {
+                tx.execute(
+                    "INSERT INTO exercises (id, name, muscle_group, equipment, description, image_path, is_timed, is_bodyweight, source, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![row.id, row.name, row.muscle_group, row.equipment, row.description, row.image_path, row.is_timed, row.is_bodyweight, row.source, row.created_at],
+                )?;
+            }
+            for row in &bundle.workout_templates {
+                tx.execute(
+                    "INSERT INTO workout_templates (id, name, icon, assigned_days, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![row.id, row.name, row.icon, row.assigned_days, row.created_at],
+                )?;
+            }
+            for row in &bundle.template_exercises {
+                tx.execute(
+                    "INSERT INTO template_exercises (id, template_id, exercise_id, order_index) VALUES (?1, ?2, ?3, ?4)",
+                    params![row.id, row.template_id, row.exercise_id, row.order_index],
+                )?;
+            }
+            for row in &bundle.planned_sets {
+                tx.execute(
+                    "INSERT INTO planned_sets (id, template_exercise_id, set_number, set_type, reps, duration_seconds, weight, weight_type, rest_seconds) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![row.id, row.template_exercise_id, row.set_number, row.set_type, row.reps, row.duration_seconds, row.weight, row.weight_type, row.rest_seconds],
+                )?;
+            }
+            for row in &bundle.workout_sessions {
+                tx.execute(
+                    "INSERT INTO workout_sessions (id, template_id, template_name, icon, started_at, finished_at, duration_seconds, total_volume, pr_count) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![row.id, row.template_id, row.template_name, row.icon, row.started_at, row.finished_at, row.duration_seconds, row.total_volume, row.pr_count],
+                )?;
+            }
+            for row in &bundle.session_sets {
+                tx.execute(
+                    "INSERT INTO session_sets (id, session_id, exercise_id, exercise_name, set_number, set_type, reps_actual, weight_actual, weight_type, duration_actual, completed, is_pr, rest_seconds) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                    params![row.id, row.session_id, row.exercise_id, row.exercise_name, row.set_number, row.set_type, row.reps_actual, row.weight_actual, row.weight_type, row.duration_actual, row.completed, row.is_pr, row.rest_seconds],
+                )?;
+            }
+            for row in &bundle.personal_records {
+                tx.execute(
+                    "INSERT INTO personal_records (id, exercise_id, record_type, value, achieved_at, session_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![row.id, row.exercise_id, row.record_type, row.value, row.achieved_at, row.session_id],
+                )?;
+            }
+
+            let fk_errors: i64 =
+                tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+                    row.get(0)
+                })?;
+            if fk_errors > 0 {
+                bail!("import failed foreign key check with {fk_errors} errors");
+            }
+
+            tx.commit()?;
+            Ok(())
+        })();
+
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        import_result
     }
 
     pub fn clear_all_data(&self) -> Result<()> {
@@ -1175,5 +1335,299 @@ impl Database {
         })?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(Into::into)
+    }
+}
+
+fn normalize_plan_icon(value: &str) -> &'static str {
+    match value.trim() {
+        "Bench" | "chest" | "Chest" => "Bench",
+        "HandStand" | "handstand" | "Shoulders" => "HandStand",
+        "leg" | "Leg" | "legs" | "Legs" => "leg",
+        "Run" | "run" | "Cardio" => "Run",
+        _ => "Bench",
+    }
+}
+
+fn validate_plan_bundle(bundle: &TrainingPlanBundle) -> Result<()> {
+    if bundle.schema_version != 1 {
+        bail!(
+            "unsupported training plan schema version: {}",
+            bundle.schema_version
+        );
+    }
+    if bundle.plans.is_empty() {
+        bail!("training plan import contains no plans");
+    }
+    if bundle.plans.len() > 50 {
+        bail!("training plan import contains too many plans");
+    }
+
+    let mut total_sets = 0usize;
+    for plan in &bundle.plans {
+        validate_len("plan name", &plan.name, 1, 80)?;
+        if plan.assigned_days.len() > 7 {
+            bail!("plan {} has too many assigned days", plan.name);
+        }
+        if plan.exercises.is_empty() {
+            bail!("plan {} contains no exercises", plan.name);
+        }
+        if plan.exercises.len() > 80 {
+            bail!("plan {} contains too many exercises", plan.name);
+        }
+
+        for exercise in &plan.exercises {
+            validate_len("exercise name", &exercise.name, 1, 100)?;
+            if let Some(description) = &exercise.description {
+                validate_len("exercise description", description, 0, 1200)?;
+            }
+            if exercise.sets.is_empty() {
+                bail!("exercise {} contains no sets", exercise.name);
+            }
+            if exercise.sets.len() > 20 {
+                bail!("exercise {} contains too many sets", exercise.name);
+            }
+
+            total_sets += exercise.sets.len();
+            if total_sets > 2000 {
+                bail!("training plan import contains too many total sets");
+            }
+
+            let exercise_set_type = plan_exercise_set_type(exercise);
+            let exercise_weight_type = plan_exercise_weight_type(exercise);
+            for set in &exercise.sets {
+                validate_plan_set(set, &exercise_set_type, &exercise_weight_type)?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_len(label: &str, value: &str, min: usize, max: usize) -> Result<()> {
+    let len = value.trim().chars().count();
+    if len < min {
+        bail!("{label} is required");
+    }
+    if len > max {
+        bail!("{label} is too long");
+    }
+    Ok(())
+}
+
+fn validate_plan_set(
+    set: &TrainingPlanSet,
+    exercise_set_type: &SetType,
+    exercise_weight_type: &WeightType,
+) -> Result<()> {
+    if let Some(reps) = set.reps {
+        if !(1..=1000).contains(&reps) {
+            bail!("reps must be between 1 and 1000");
+        }
+    }
+    if let Some(duration) = set.duration_seconds {
+        if !(1..=86400).contains(&duration) {
+            bail!("duration_seconds must be between 1 and 86400");
+        }
+    }
+    if let Some(weight) = set.weight {
+        if !weight.is_finite() || weight < 0.0 || weight > 2000.0 {
+            bail!("weight must be finite and between 0 and 2000");
+        }
+    }
+    if let Some(rest) = set.rest_seconds {
+        if !(0..=7200).contains(&rest) {
+            bail!("rest_seconds must be between 0 and 7200");
+        }
+    }
+    if let Some(set_type) = &set.set_type {
+        let parsed = SetType::from_label(set_type);
+        if parsed != *exercise_set_type {
+            bail!("mixed set_type values per exercise are not supported yet");
+        }
+    }
+    if let Some(weight_type) = &set.weight_type {
+        let parsed = parse_plan_weight_type(weight_type);
+        if parsed != *exercise_weight_type {
+            bail!("mixed weight_type values per exercise are not supported yet");
+        }
+    }
+    Ok(())
+}
+
+fn plan_exercise_set_type(exercise: &TrainingPlanExercise) -> SetType {
+    let label = exercise
+        .set_type
+        .as_deref()
+        .or_else(|| exercise.sets.iter().find_map(|set| set.set_type.as_deref()))
+        .unwrap_or("Normal");
+    SetType::from_label(label)
+}
+
+fn plan_exercise_weight_type(exercise: &TrainingPlanExercise) -> WeightType {
+    let label = exercise
+        .weight_type
+        .as_deref()
+        .or_else(|| {
+            exercise
+                .sets
+                .iter()
+                .find_map(|set| set.weight_type.as_deref())
+        })
+        .unwrap_or("Kg");
+    parse_plan_weight_type(label)
+}
+
+fn parse_plan_weight_type(value: &str) -> WeightType {
+    match value.trim() {
+        "Lbs" | "lbs" | "Pounds" | "pounds" => WeightType::Lbs,
+        "Bodyweight" | "bodyweight" => WeightType::Bodyweight,
+        "Assisted" | "assisted" => WeightType::Assisted,
+        "BW+" | "bw+" => WeightType::BwPlus,
+        _ => WeightType::Kg,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_training_plan_bundle() -> TrainingPlanBundle {
+        TrainingPlanBundle {
+            schema_version: 1,
+            app: "FastGTrack".to_string(),
+            exported_at: "2026-06-19 10:00".to_string(),
+            plans: vec![TrainingPlan {
+                name: "Agent Import Plan".to_string(),
+                icon: Some("chest".to_string()),
+                assigned_days: vec![
+                    "mon".to_string(),
+                    "Wednesday".to_string(),
+                    "fri".to_string(),
+                ],
+                exercises: vec![TrainingPlanExercise {
+                    name: "Agent Test Row".to_string(),
+                    muscle_group: Some("Upper Back".to_string()),
+                    equipment: Some("Cable".to_string()),
+                    description: Some("Imported from a local JSON plan.".to_string()),
+                    set_type: Some("Normal".to_string()),
+                    weight_type: Some("Kg".to_string()),
+                    sets: vec![
+                        TrainingPlanSet {
+                            reps: Some(10),
+                            duration_seconds: None,
+                            weight: Some(42.5),
+                            rest_seconds: Some(90),
+                            set_type: None,
+                            weight_type: None,
+                        },
+                        TrainingPlanSet {
+                            reps: Some(8),
+                            duration_seconds: None,
+                            weight: Some(45.0),
+                            rest_seconds: Some(120),
+                            set_type: None,
+                            weight_type: None,
+                        },
+                    ],
+                }],
+            }],
+        }
+    }
+
+    #[test]
+    fn imports_and_exports_training_plan_bundle() -> Result<()> {
+        let db = Database::open(":memory:")?;
+        let bundle = sample_training_plan_bundle();
+
+        let imported = db.import_training_plans(&bundle)?;
+        assert_eq!(imported, 1);
+
+        let templates = db.list_templates()?;
+        let template = templates
+            .iter()
+            .find(|template| template.name == "Agent Import Plan")
+            .expect("imported template should exist");
+        assert_eq!(template.icon, "Bench");
+        assert_eq!(
+            template.assigned_days,
+            vec!["Monday", "Wednesday", "Friday"]
+        );
+        assert_eq!(template.exercises.len(), 1);
+        assert_eq!(template.exercises[0].exercise_name, "Agent Test Row");
+        assert_eq!(template.exercises[0].planned_sets.len(), 2);
+        assert_eq!(template.exercises[0].planned_sets[0].reps, Some(10));
+        assert_eq!(template.exercises[0].planned_sets[0].weight, Some(42.5));
+
+        let exercises = db.list_exercises()?;
+        let imported_exercise = exercises
+            .iter()
+            .find(|exercise| exercise.name == "Agent Test Row")
+            .expect("unknown imported exercise should be created locally");
+        assert_eq!(imported_exercise.source, "user");
+        assert_eq!(imported_exercise.muscle_group, MuscleGroup::UpperBack);
+        assert_eq!(imported_exercise.equipment, Equipment::Cable);
+
+        let exported = db.export_training_plans()?;
+        let exported_plan = exported
+            .plans
+            .iter()
+            .find(|plan| plan.name == "Agent Import Plan")
+            .expect("exported bundle should include imported plan");
+        assert_eq!(exported_plan.icon.as_deref(), Some("Bench"));
+        assert_eq!(exported_plan.exercises.len(), 1);
+        assert_eq!(exported_plan.exercises[0].sets.len(), 2);
+
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_mixed_set_types_in_single_imported_exercise() {
+        let mut bundle = sample_training_plan_bundle();
+        bundle.plans[0].exercises[0].sets[1].set_type = Some("Timed".to_string());
+
+        let error = validate_plan_bundle(&bundle).expect_err("mixed set types should be rejected");
+        assert!(
+            error
+                .to_string()
+                .contains("mixed set_type values per exercise"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_full_backup_import_with_broken_foreign_keys() {
+        let db = Database::open(":memory:").expect("test database should open");
+        let bundle = AppExportBundle {
+            schema_version: 1,
+            app_version: "0.1.0-test".to_string(),
+            exported_at: "2026-06-19 10:00".to_string(),
+            settings: AppSettings::default(),
+            exercises: vec![],
+            workout_templates: vec![WorkoutTemplateRecord {
+                id: 1,
+                name: "Broken Backup Plan".to_string(),
+                icon: "Bench".to_string(),
+                assigned_days: "Monday".to_string(),
+                created_at: "2026-06-19 10:00".to_string(),
+            }],
+            template_exercises: vec![TemplateExerciseRecord {
+                id: 1,
+                template_id: 1,
+                exercise_id: 999_999,
+                order_index: 0,
+            }],
+            planned_sets: vec![],
+            workout_sessions: vec![],
+            session_sets: vec![],
+            personal_records: vec![],
+        };
+
+        let error = db
+            .import_bundle(&bundle)
+            .expect_err("broken foreign keys should fail import");
+        assert!(
+            error.to_string().contains("foreign key check"),
+            "unexpected error: {error}"
+        );
     }
 }

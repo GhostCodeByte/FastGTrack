@@ -10,9 +10,16 @@ fastgtrack.db
 *.rs.bk
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 .env
 .env.*
+exports/
+imports/
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Sync conflict files
+*.sync-conflict-*
