@@ -1314,6 +1314,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "dirs",
+ "jni",
  "rusqlite",
  "serde",
  "serde_json",

@@ -1051,9 +1051,21 @@ impl Database {
         weight: Option<f32>,
         duration: Option<i32>,
     ) -> Result<Vec<PersonalRecord>> {
+        let conn = self.conn.borrow();
+        Self::evaluate_prs_with_conn(&conn, exercise_id, reps, weight, duration)
+    }
+
+    fn evaluate_prs_with_conn(
+        conn: &Connection,
+        exercise_id: i64,
+        reps: Option<i32>,
+        weight: Option<f32>,
+        duration: Option<i32>,
+    ) -> Result<Vec<PersonalRecord>> {
         let mut prs = Vec::new();
         if let Some(weight_value) = weight {
-            let best_weight = self.best_record(exercise_id, RecordType::MaxWeight.label())?;
+            let best_weight =
+                Self::best_record_with_conn(conn, exercise_id, RecordType::MaxWeight.label())?;
             if best_weight
                 .map(|value| weight_value > value)
                 .unwrap_or(true)
@@ -1067,7 +1079,8 @@ impl Database {
         }
 
         if let Some(reps_value) = reps {
-            let best_reps = self.best_record(exercise_id, RecordType::MaxReps.label())?;
+            let best_reps =
+                Self::best_record_with_conn(conn, exercise_id, RecordType::MaxReps.label())?;
             if best_reps
                 .map(|value| reps_value as f32 > value)
                 .unwrap_or(true)
@@ -1081,7 +1094,8 @@ impl Database {
 
             if let Some(weight_value) = weight {
                 let epley = weight_value * (1.0 + reps_value as f32 / 30.0);
-                let best_1rm = self.best_record(exercise_id, RecordType::Max1Rm.label())?;
+                let best_1rm =
+                    Self::best_record_with_conn(conn, exercise_id, RecordType::Max1Rm.label())?;
                 if best_1rm.map(|value| epley > value).unwrap_or(true) {
                     prs.push(PersonalRecord {
                         exercise_id,
@@ -1093,7 +1107,8 @@ impl Database {
         }
 
         if let Some(duration_value) = duration {
-            let best_duration = self.best_record(exercise_id, RecordType::MaxDuration.label())?;
+            let best_duration =
+                Self::best_record_with_conn(conn, exercise_id, RecordType::MaxDuration.label())?;
             if best_duration
                 .map(|value| duration_value as f32 > value)
                 .unwrap_or(true)
@@ -1109,16 +1124,17 @@ impl Database {
         Ok(prs)
     }
 
-    /// Looks up the all-time highest recorded metric value of a given distinct PR type for a specific exercise.
-    fn best_record(&self, exercise_id: i64, record_type: &str) -> Result<Option<f32>> {
-        self.conn
-            .borrow()
-            .query_row(
-                "SELECT MAX(value) FROM personal_records WHERE exercise_id = ?1 AND record_type = ?2",
-                params![exercise_id, record_type],
-                |row| row.get(0),
-            )
-            .map_err(Into::into)
+    fn best_record_with_conn(
+        conn: &Connection,
+        exercise_id: i64,
+        record_type: &str,
+    ) -> Result<Option<f32>> {
+        conn.query_row(
+            "SELECT MAX(value) FROM personal_records WHERE exercise_id = ?1 AND record_type = ?2",
+            params![exercise_id, record_type],
+            |row| row.get(0),
+        )
+        .map_err(Into::into)
     }
 
     /// Stores a freshly finished active session in the database including all its uniquely completed sets and logs newly unlocked PRs.
@@ -1181,7 +1197,8 @@ impl Database {
                 )?;
 
                 if set.completed && set.is_pr {
-                    for pr in self.evaluate_prs(
+                    for pr in Self::evaluate_prs_with_conn(
+                        &tx,
                         exercise.exercise_id,
                         set.actual_reps,
                         set.actual_weight,
@@ -1490,6 +1507,7 @@ fn parse_plan_weight_type(value: &str) -> WeightType {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::{ActiveExercise, ActiveSet};
 
     fn sample_training_plan_bundle() -> TrainingPlanBundle {
         TrainingPlanBundle {
@@ -1576,6 +1594,58 @@ mod tests {
         assert_eq!(exported_plan.icon.as_deref(), Some("Bench"));
         assert_eq!(exported_plan.exercises.len(), 1);
         assert_eq!(exported_plan.exercises[0].sets.len(), 2);
+
+        Ok(())
+    }
+
+    #[test]
+    fn saves_completed_workout_with_prs_inside_one_transaction() -> Result<()> {
+        let db = Database::open(":memory:")?;
+        db.import_training_plans(&sample_training_plan_bundle())?;
+
+        let template = db
+            .list_templates()?
+            .into_iter()
+            .find(|template| template.name == "Agent Import Plan")
+            .expect("template should exist");
+        let exercise = template.exercises[0].clone();
+
+        let workout = ActiveWorkout {
+            template_id: template.id,
+            template_name: template.name,
+            icon: template.icon,
+            started_at: Local::now() - chrono::Duration::minutes(30),
+            exercises: vec![ActiveExercise {
+                exercise_id: exercise.exercise_id,
+                name: exercise.exercise_name,
+                description: String::new(),
+                sets: vec![ActiveSet {
+                    set_number: 1,
+                    set_type: SetType::Normal,
+                    planned_reps: Some(10),
+                    planned_weight: Some(42.5),
+                    planned_duration: None,
+                    weight_type: WeightType::Kg,
+                    rest_seconds: 90,
+                    actual_reps: Some(10),
+                    actual_weight: Some(42.5),
+                    actual_duration: None,
+                    completed: true,
+                    is_pr: true,
+                    reference_label: String::new(),
+                }],
+            }],
+        };
+
+        let summary = db.save_completed_workout(&workout)?;
+        assert_eq!(summary.pr_count, 1);
+
+        let pr_count: i64 = db.conn.borrow().query_row(
+            "SELECT COUNT(*) FROM personal_records WHERE session_id = ?1",
+            params![summary.id],
+            |row| row.get(0),
+        )?;
+        assert_eq!(pr_count, 3);
 
         Ok(())
     }

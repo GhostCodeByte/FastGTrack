@@ -65,6 +65,24 @@ if (-not $env:JAVA_HOME) {
     throw "JAVA_HOME nicht gesetzt und Android-Studio-Java wurde nicht gefunden."
 }
 
+if ($Release) {
+    $localSigningEnv = Join-Path $env:USERPROFILE ".android\fastgtrack-release-signing.env.ps1"
+    if (Test-Path $localSigningEnv) {
+        . $localSigningEnv
+    }
+
+    $missingSigningVars = @(
+        "CARGO_APK_RELEASE_KEYSTORE",
+        "CARGO_APK_RELEASE_KEYSTORE_PASSWORD",
+        "CARGO_APK_RELEASE_KEY_ALIAS",
+        "CARGO_APK_RELEASE_KEY_PASSWORD"
+    ) | Where-Object { -not (Get-Item "Env:$_" -ErrorAction SilentlyContinue) }
+
+    if ($missingSigningVars.Count -gt 0) {
+        throw "Release-Signing ist nicht konfiguriert. Fehlende Variablen: $($missingSigningVars -join ', '). Erwartete lokale Datei: $localSigningEnv"
+    }
+}
+
 Write-Host "Using ANDROID_HOME=$($env:ANDROID_HOME)"
 Write-Host "Using ANDROID_NDK_ROOT=$($env:ANDROID_NDK_ROOT)"
 Write-Host "Using JAVA_HOME=$($env:JAVA_HOME)"

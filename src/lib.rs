@@ -1,8 +1,10 @@
 mod db;
 mod models;
 mod settings;
+#[cfg(target_os = "android")]
+mod android_notifications;
 
-use std::{cell::RefCell, fs, path::PathBuf, rc::Rc};
+use std::{cell::RefCell, fs, path::PathBuf, rc::Rc, time::SystemTime};
 
 use anyhow::{Context, Result};
 use chrono::{Datelike, Local, NaiveDate};
@@ -15,8 +17,8 @@ use models::{
 #[cfg(not(target_os = "android"))]
 use settings::app_storage_dir;
 use settings::{
-    AppSettings, ensure_storage_dirs, exports_dir, imports_dir, latest_json_file, load_settings,
-    normalize_hex_color, save_settings, timestamped_file,
+    AppSettings, ensure_storage_dirs, exports_dir, file_exchange_dir, imports_dir,
+    latest_json_file, load_settings, normalize_hex_color, save_settings, timestamped_file,
 };
 #[cfg(target_os = "android")]
 use settings::{set_app_storage_dir, set_file_exchange_dir};
@@ -31,8 +33,14 @@ struct AppState {
     template_draft: TemplateDraft,
     active_workout: Option<ActiveWorkout>,
     selected_exercise_index: usize,
+    last_completed_set: Option<(usize, usize)>,
+    last_rest_timer_value: i32,
     status_message: String,
     last_export_label: String,
+}
+
+struct CompleteSetOutcome {
+    triggered_rest: i32,
 }
 
 impl AppState {
@@ -44,6 +52,8 @@ impl AppState {
             template_draft: TemplateDraft::default(),
             active_workout: None,
             selected_exercise_index: 0,
+            last_completed_set: None,
+            last_rest_timer_value: 0,
             status_message: "".into(),
             last_export_label: "No export yet".into(),
         }
@@ -92,6 +102,9 @@ fn android_main(app: slint::android::AndroidApp) {
     if let Err(error) = slint::android::init(app.clone()) {
         eprintln!("failed to init Slint Android backend: {error}");
         return;
+    }
+    if let Err(error) = android_notifications::init(&app) {
+        eprintln!("failed to initialize FastGTrack notifications: {error}");
     }
 
     let storage_dir = app
@@ -191,6 +204,12 @@ fn sync_settings_ui(ui: &MainWindow, state: &AppState) {
     ui.set_settings_weight_unit(state.settings.default_weight_unit.clone().into());
     ui.set_settings_set_count(state.settings.default_set_count.to_string().into());
     ui.set_settings_rep_target(state.settings.default_rep_target.to_string().into());
+    ui.set_settings_workout_notifications(on_off_label(state.settings.workout_notifications).into());
+    ui.set_settings_notification_detail(state.settings.notification_detail.clone().into());
+    ui.set_settings_notification_actions(state.settings.notification_actions.clone().into());
+    ui.set_settings_notification_sound(state.settings.notification_sound.clone().into());
+    ui.set_settings_notification_vibration(on_off_label(state.settings.notification_vibration).into());
+    ui.set_settings_notification_audio_focus(state.settings.notification_audio_focus.clone().into());
     ui.set_settings_last_export(state.last_export_label.clone().into());
     ui.set_settings_app_version(env!("CARGO_PKG_VERSION").into());
     ui.set_settings_schema_version("1".into());
@@ -222,15 +241,44 @@ fn save_current_settings(ui: &MainWindow, state: &mut AppState) -> Result<()> {
         state.settings.default_rep_target,
     )?;
     state.settings.default_weight_unit = ui.get_settings_weight_unit().to_string();
+    state.settings.workout_notifications =
+        parse_on_off(&ui.get_settings_workout_notifications().to_string());
+    state.settings.notification_detail =
+        normalize_choice(&ui.get_settings_notification_detail().to_string(), "Full");
+    state.settings.notification_actions =
+        normalize_choice(&ui.get_settings_notification_actions().to_string(), "All");
+    state.settings.notification_sound =
+        normalize_choice(&ui.get_settings_notification_sound().to_string(), "Rest end");
+    state.settings.notification_vibration =
+        parse_on_off(&ui.get_settings_notification_vibration().to_string());
+    state.settings.notification_audio_focus =
+        normalize_choice(&ui.get_settings_notification_audio_focus().to_string(), "Duck");
     save_settings(&state.settings)?;
     apply_theme(ui, &state.settings);
     sync_settings_ui(ui, state);
     Ok(())
 }
 
+fn on_off_label(enabled: bool) -> &'static str {
+    if enabled { "On" } else { "Off" }
+}
+
+fn parse_on_off(value: &str) -> bool {
+    value.trim().eq_ignore_ascii_case("on")
+}
+
+fn normalize_choice(value: &str, fallback: &str) -> String {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn write_bundle(path: &PathBuf, bundle: &AppExportBundle) -> Result<()> {
     let json = serde_json::to_string_pretty(bundle)?;
-    fs::write(path, json)?;
+    write_json_file(path, json)?;
     Ok(())
 }
 
@@ -241,7 +289,7 @@ fn read_bundle(path: &PathBuf) -> Result<AppExportBundle> {
 
 fn write_training_plan_bundle(path: &PathBuf, bundle: &TrainingPlanBundle) -> Result<()> {
     let json = serde_json::to_string_pretty(bundle)?;
-    fs::write(path, json)?;
+    write_json_file(path, json)?;
     Ok(())
 }
 
@@ -251,6 +299,452 @@ fn read_training_plan_bundle(path: &PathBuf) -> Result<TrainingPlanBundle> {
         anyhow::bail!("training plan JSON is larger than 1 MB");
     }
     Ok(serde_json::from_str(&json)?)
+}
+
+fn write_json_file(path: &PathBuf, json: String) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create {}", parent.display()))?;
+    }
+    fs::write(path, json).with_context(|| format!("failed to write {}", path.display()))?;
+    Ok(())
+}
+
+fn complete_set_in_state(
+    state: &mut AppState,
+    exercise_idx: usize,
+    set_idx: usize,
+    reps: &str,
+    weight: &str,
+    duration: &str,
+) -> Result<Option<CompleteSetOutcome>> {
+    let db = state.db.clone();
+    let mut next_selected_index = exercise_idx;
+    let status_message = {
+        let workout = state.active_workout.as_mut().context("no active workout")?;
+        let exercise = workout
+            .exercises
+            .get_mut(exercise_idx)
+            .context("exercise index out of bounds")?;
+
+        let exercise_name = exercise.name.clone();
+        let exercise_id = exercise.exercise_id;
+
+        let (set_number, rest_seconds, is_pr) = {
+            let set = exercise
+                .sets
+                .get_mut(set_idx)
+                .context("set index out of bounds")?;
+
+            if set.completed {
+                return Ok(None);
+            }
+
+            set.actual_reps = parse_optional_i32(reps)?.or(set.planned_reps);
+            set.actual_weight = parse_optional_f32(weight)?.or(set.planned_weight);
+            set.actual_duration = parse_optional_i32(duration)?.or(set.planned_duration);
+            let prs = db.evaluate_prs(
+                exercise_id,
+                set.actual_reps,
+                set.actual_weight,
+                set.actual_duration,
+            )?;
+            set.is_pr = !prs.is_empty();
+            set.completed = true;
+            (set.set_number, set.rest_seconds, set.is_pr)
+        };
+
+        let exercise_done = exercise.sets.iter().all(|planned| planned.completed);
+        if exercise_done {
+            if let Some(next_idx) = next_unfinished_set_after(workout, (exercise_idx, set_idx))
+                .map(|(next_exercise_idx, _)| next_exercise_idx)
+            {
+                next_selected_index = next_idx;
+            }
+        }
+
+        if is_pr {
+            format!(
+                "{} set {} logged. New PR with {} rest next.",
+                exercise_name,
+                set_number,
+                format_duration(rest_seconds)
+            )
+        } else {
+            format!(
+                "{} set {} logged. Rest {}.",
+                exercise_name,
+                set_number,
+                format_duration(rest_seconds)
+            )
+        }
+    };
+
+    state.selected_exercise_index = next_selected_index;
+    state.last_completed_set = Some((exercise_idx, set_idx));
+    state.status_message = status_message.clone();
+    Ok(Some(CompleteSetOutcome {
+        triggered_rest: state
+            .last_completed_set
+            .and_then(|(ex_idx, s_idx)| {
+                state
+                    .active_workout
+                    .as_ref()
+                    .and_then(|workout| workout.exercises.get(ex_idx))
+                    .and_then(|exercise| exercise.sets.get(s_idx))
+                    .map(|set| set.rest_seconds)
+            })
+            .unwrap_or_default(),
+    }))
+}
+
+fn next_unfinished_set_after(
+    workout: &ActiveWorkout,
+    anchor: (usize, usize),
+) -> Option<(usize, usize)> {
+    let ordered = workout
+        .exercises
+        .iter()
+        .enumerate()
+        .flat_map(|(exercise_idx, exercise)| {
+            exercise
+                .sets
+                .iter()
+                .enumerate()
+                .map(move |(set_idx, set)| (exercise_idx, set_idx, set.completed))
+        })
+        .collect::<Vec<_>>();
+
+    let anchor_position = ordered
+        .iter()
+        .position(|(exercise_idx, set_idx, _)| (*exercise_idx, *set_idx) == anchor)
+        .unwrap_or_default();
+
+    ordered
+        .iter()
+        .skip(anchor_position + 1)
+        .chain(ordered.iter().take(anchor_position + 1))
+        .find_map(|(exercise_idx, set_idx, completed)| {
+            if !completed {
+                Some((*exercise_idx, *set_idx))
+            } else {
+                None
+            }
+        })
+}
+
+fn next_notification_set(state: &AppState) -> Option<(usize, usize)> {
+    let workout = state.active_workout.as_ref()?;
+    if let Some(anchor) = state.last_completed_set {
+        return next_unfinished_set_after(workout, anchor);
+    }
+
+    workout
+        .exercises
+        .get(state.selected_exercise_index)
+        .and_then(|exercise| {
+            exercise
+                .sets
+                .iter()
+                .position(|set| !set.completed)
+                .map(|set_idx| (state.selected_exercise_index, set_idx))
+        })
+        .or_else(|| {
+            workout
+                .exercises
+                .iter()
+                .enumerate()
+                .find_map(|(exercise_idx, exercise)| {
+                    exercise
+                        .sets
+                        .iter()
+                        .position(|set| !set.completed)
+                        .map(|set_idx| (exercise_idx, set_idx))
+                })
+        })
+}
+
+#[derive(Clone, Copy)]
+enum WorkoutAlert {
+    RestStart,
+    RestEnd,
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+struct WorkoutNotificationView {
+    title: String,
+    text: String,
+    detail: String,
+    rest_paused: bool,
+    show_rep_done: bool,
+    show_pause_rest: bool,
+    show_end_rest: bool,
+}
+
+fn process_notification_action(ui: &MainWindow, state: &mut AppState) {
+    let Some(action) = take_workout_notification_action() else {
+        return;
+    };
+
+    match action.as_str() {
+        "REP_DONE" => {
+            let Some((exercise_idx, set_idx)) = next_notification_set(state) else {
+                state.status_message = "No open set left for Rep Done.".into();
+                return;
+            };
+            match complete_set_in_state(state, exercise_idx, set_idx, "", "", "") {
+                Ok(Some(outcome)) => {
+                    refresh_workout(ui, state);
+                    refresh_status(ui, state);
+                    if outcome.triggered_rest > 0 {
+                        ui.set_active_rest_duration(outcome.triggered_rest);
+                        ui.set_active_rest_timer(outcome.triggered_rest);
+                        ui.set_active_rest_paused(false);
+                        play_workout_alert(&state.settings, WorkoutAlert::RestStart);
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    state.status_message = format!("Error: {error}");
+                    refresh_status(ui, state);
+                }
+            }
+        }
+        "PAUSE_REST" => {
+            if ui.get_active_rest_timer() > 0 {
+                ui.set_active_rest_paused(true);
+                state.status_message = "Rest paused.".into();
+                refresh_status(ui, state);
+            }
+        }
+        "RESUME_REST" => {
+            if ui.get_active_rest_timer() > 0 {
+                ui.set_active_rest_paused(false);
+                state.status_message = "Rest resumed.".into();
+                refresh_status(ui, state);
+            }
+        }
+        "END_REST" => {
+            ui.set_active_rest_timer(0);
+            ui.set_active_rest_duration(0);
+            ui.set_active_rest_paused(false);
+            state.last_rest_timer_value = 0;
+            state.status_message = "Rest ended.".into();
+            refresh_status(ui, state);
+        }
+        _ => {}
+    }
+}
+
+fn process_rest_alert(ui: &MainWindow, state: &mut AppState) {
+    let current_rest = ui.get_active_rest_timer();
+    if state.last_rest_timer_value > 0 && current_rest <= 0 {
+        ui.set_active_rest_paused(false);
+        play_workout_alert(&state.settings, WorkoutAlert::RestEnd);
+    }
+    state.last_rest_timer_value = current_rest;
+}
+
+fn refresh_workout_notification(ui: &MainWindow, state: &AppState) {
+    if !state.settings.workout_notifications {
+        cancel_workout_notification();
+        return;
+    }
+
+    let Some(workout) = state.active_workout.as_ref() else {
+        cancel_workout_notification();
+        return;
+    };
+
+    let rest_remaining = ui.get_active_rest_timer();
+    let rest_paused = ui.get_active_rest_paused();
+    let workout_seconds = (Local::now() - workout.started_at).num_seconds().max(0) as i32;
+    let progress = workout_progress_label(workout);
+    let actions = state.settings.notification_actions.as_str();
+    let allow_rep_action = matches!(actions, "All" | "Rep only");
+    let allow_rest_actions = matches!(actions, "All" | "Rest only");
+    let target = next_notification_set(state)
+        .and_then(|(exercise_idx, set_idx)| {
+            workout
+                .exercises
+                .get(exercise_idx)
+                .and_then(|exercise| exercise.sets.get(set_idx).map(|set| (exercise, set)))
+        })
+        .or_else(|| {
+            workout
+                .exercises
+                .get(state.selected_exercise_index)
+                .and_then(|exercise| exercise.sets.first().map(|set| (exercise, set)))
+        });
+
+    let (exercise_name, set_label, plan_label) = target
+        .map(|(exercise, set)| {
+            (
+                exercise.name.clone(),
+                format!("Set {}/{}", set.set_number, exercise.sets.len()),
+                format_set_plan(set),
+            )
+        })
+        .unwrap_or_else(|| ("Workout complete".into(), "All sets".into(), progress.clone()));
+
+    let detail_mode = state.settings.notification_detail.as_str();
+    let (title, text, detail) = if detail_mode == "Private" {
+        (
+            if rest_remaining > 0 {
+                if rest_paused {
+                    format!("Rest paused · {}", format_clock(rest_remaining))
+                } else {
+                    format!("Rest {}", format_clock(rest_remaining))
+                }
+            } else {
+                "Workout active".into()
+            },
+            format!("Workout {}", format_clock(workout_seconds)),
+            progress.clone(),
+        )
+    } else if rest_remaining > 0 {
+        (
+            if rest_paused {
+                format!("Rest paused · {} left", format_clock(rest_remaining))
+            } else {
+                format!("Rest {}", format_clock(rest_remaining))
+            },
+            format!("Next: {} · {}", exercise_name, set_label),
+            format!("Workout {} · {}", format_clock(workout_seconds), progress),
+        )
+    } else if detail_mode == "Compact" {
+        (
+            exercise_name,
+            format!("{} · Workout {}", set_label, format_clock(workout_seconds)),
+            progress,
+        )
+    } else {
+        (
+            format!("FastGTrack · {}", workout.template_name),
+            format!("{} · {}", exercise_name, set_label),
+            format!("{} · Workout {}", plan_label, format_clock(workout_seconds)),
+        )
+    };
+
+    show_workout_notification(WorkoutNotificationView {
+        title,
+        text,
+        detail,
+        rest_paused,
+        show_rep_done: rest_remaining <= 0 && allow_rep_action,
+        show_pause_rest: rest_remaining > 0 && allow_rest_actions,
+        show_end_rest: rest_remaining > 0 && allow_rest_actions,
+    });
+}
+
+fn format_clock(seconds: i32) -> String {
+    let total = seconds.max(0);
+    let minutes = total / 60;
+    let seconds = total % 60;
+    format!("{minutes}:{seconds:02}")
+}
+
+fn play_workout_alert(settings: &AppSettings, event: WorkoutAlert) {
+    let sound_enabled = match settings.notification_sound.as_str() {
+        "Rest start" => matches!(event, WorkoutAlert::RestStart),
+        "Rest end" => matches!(event, WorkoutAlert::RestEnd),
+        "Start + end" => true,
+        _ => false,
+    };
+    if !sound_enabled && !settings.notification_vibration {
+        return;
+    }
+    play_platform_workout_alert(
+        sound_enabled,
+        settings.notification_vibration,
+        &settings.notification_audio_focus,
+    );
+}
+
+#[cfg(target_os = "android")]
+fn show_workout_notification(view: WorkoutNotificationView) {
+    if let Err(error) = android_notifications::show_workout_notification(view) {
+        eprintln!("failed to show FastGTrack notification: {error}");
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn show_workout_notification(_view: WorkoutNotificationView) {}
+
+#[cfg(target_os = "android")]
+fn cancel_workout_notification() {
+    if let Err(error) = android_notifications::cancel_workout_notification() {
+        eprintln!("failed to cancel FastGTrack notification: {error}");
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn cancel_workout_notification() {}
+
+#[cfg(target_os = "android")]
+fn take_workout_notification_action() -> Option<String> {
+    match android_notifications::take_pending_action() {
+        Ok(action) => action,
+        Err(error) => {
+            eprintln!("failed to read FastGTrack notification action: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn take_workout_notification_action() -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "android")]
+fn play_platform_workout_alert(sound: bool, vibrate: bool, audio_focus: &str) {
+    if let Err(error) = android_notifications::play_alert(sound, vibrate, audio_focus) {
+        eprintln!("failed to play FastGTrack notification alert: {error}");
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn play_platform_workout_alert(_sound: bool, _vibrate: bool, _audio_focus: &str) {}
+
+fn read_latest_training_plan_bundle() -> Result<(PathBuf, TrainingPlanBundle)> {
+    let dirs = [imports_dir(), exports_dir(), file_exchange_dir()];
+    let mut candidates = Vec::new();
+
+    for dir in dirs {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                continue;
+            }
+            let modified = entry
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+            candidates.push((modified, path));
+        }
+    }
+
+    candidates.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+    let mut last_error = None;
+    for (_, path) in candidates {
+        match read_training_plan_bundle(&path) {
+            Ok(bundle) => return Ok((path, bundle)),
+            Err(error) => last_error = Some(format!("{}: {error}", path.display())),
+        }
+    }
+
+    if let Some(error) = last_error {
+        anyhow::bail!("no valid training plan JSON found. Last error: {error}");
+    }
+    anyhow::bail!(
+        "no plan JSON found. Put a FastGTrack plan JSON into {}",
+        imports_dir().display()
+    );
 }
 
 /// Connects GUI events triggered from Slint with their corresponding logic updates in `AppState`.
@@ -280,6 +774,7 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             refresh_home(ui, state).ok();
             refresh_planner(ui, state);
             refresh_status(ui, state);
+            refresh_workout_notification(ui, state);
         });
     });
 
@@ -357,6 +852,43 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
     });
 
     let weak = ui.as_weak();
+    let state_for_reset_notifications = state.clone();
+    ui.on_reset_notification_defaults(move || {
+        let outcome = (|| -> Result<()> {
+            let mut state = state_for_reset_notifications.borrow_mut();
+            let defaults = AppSettings::default();
+            state.settings.workout_notifications = defaults.workout_notifications;
+            state.settings.notification_detail = defaults.notification_detail;
+            state.settings.notification_actions = defaults.notification_actions;
+            state.settings.notification_sound = defaults.notification_sound;
+            state.settings.notification_vibration = defaults.notification_vibration;
+            state.settings.notification_audio_focus = defaults.notification_audio_focus;
+            save_settings(&state.settings)?;
+            if let Some(ui) = weak.upgrade() {
+                sync_settings_ui(&ui, &state);
+                refresh_workout_notification(&ui, &mut state);
+            }
+            state.status_message = "Notification defaults reset.".into();
+            Ok(())
+        })();
+        with_partial_refresh(&weak, &state_for_reset_notifications, outcome, |ui, state| {
+            sync_settings_ui(ui, state);
+            refresh_status(ui, state);
+        });
+    });
+
+    let weak = ui.as_weak();
+    let state_for_tick = state.clone();
+    ui.on_runtime_tick(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut state = state_for_tick.borrow_mut();
+            process_notification_action(&ui, &mut state);
+            process_rest_alert(&ui, &mut state);
+            refresh_workout_notification(&ui, &mut state);
+        }
+    });
+
+    let weak = ui.as_weak();
     let state_for_export = state.clone();
     ui.on_export_all_data(move || {
         let outcome = (|| -> Result<()> {
@@ -409,6 +941,9 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             let mut state = state_for_plan_export.borrow_mut();
             let path = timestamped_file(exports_dir(), "fastgtrack-plans");
             let bundle = state.db.export_training_plans()?;
+            if bundle.plans.is_empty() {
+                anyhow::bail!("no training plans to export");
+            }
             write_training_plan_bundle(&path, &bundle)?;
             state.last_export_label = path.display().to_string();
             state.status_message = format!("Exported training plans to {}", path.display());
@@ -428,10 +963,7 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
     ui.on_import_training_plan(move || {
         let outcome = (|| -> Result<()> {
             let mut state = state_for_plan_import.borrow_mut();
-            let dir = imports_dir();
-            let path = latest_json_file(dir.clone())
-                .with_context(|| format!("no plan JSON found in {}", dir.display()))?;
-            let bundle = read_training_plan_bundle(&path)?;
+            let (path, bundle) = read_latest_training_plan_bundle()?;
             let imported = state.db.import_training_plans(&bundle)?;
             state.last_export_label = path.display().to_string();
             state.status_message = format!(
@@ -864,6 +1396,8 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
                 exercises,
             });
             state.selected_exercise_index = 0;
+            state.last_completed_set = None;
+            state.last_rest_timer_value = 0;
             state.status_message = format!("Started workout {}.", template.name);
             Ok(())
         })();
@@ -871,6 +1405,7 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             let _ = refresh_home(ui, state);
             refresh_workout(ui, state);
             refresh_status(ui, state);
+            refresh_workout_notification(ui, state);
         });
     });
 
@@ -901,84 +1436,32 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             let mut state = state_for_complete.borrow_mut();
             let exercise_idx = usize::try_from(exercise_index).unwrap_or_default();
             let set_idx = usize::try_from(set_index).unwrap_or_default();
-            let db = state.db.clone();
-            let mut next_selected_index = exercise_idx;
-            let status_message = {
-                let workout = state.active_workout.as_mut().context("no active workout")?;
-                let exercise = workout
-                    .exercises
-                    .get_mut(exercise_idx)
-                    .context("exercise index out of bounds")?;
-
-                let exercise_name = exercise.name.clone();
-                let exercise_id = exercise.exercise_id;
-
-                let (set_number, rest_seconds, is_pr) = {
-                    let set = exercise
-                        .sets
-                        .get_mut(set_idx)
-                        .context("set index out of bounds")?;
-
-                    if set.completed {
-                        return Ok(());
-                    }
-
-                    set.actual_reps = parse_optional_i32(&reps)?.or(set.planned_reps);
-                    set.actual_weight = parse_optional_f32(&weight)?.or(set.planned_weight);
-                    set.actual_duration = parse_optional_i32(&duration)?.or(set.planned_duration);
-                    let prs = db.evaluate_prs(
-                        exercise_id,
-                        set.actual_reps,
-                        set.actual_weight,
-                        set.actual_duration,
-                    )?;
-                    set.is_pr = !prs.is_empty();
-                    set.completed = true;
-                    (set.set_number, set.rest_seconds, set.is_pr)
-                };
-
-                let exercise_done = exercise.sets.iter().all(|planned| planned.completed);
-                if exercise_done {
-                    if let Some(next_idx) = workout
-                        .exercises
-                        .iter()
-                        .position(|entry| entry.sets.iter().any(|candidate| !candidate.completed))
-                    {
-                        next_selected_index = next_idx;
-                    }
-                }
-
-                triggered_rest = rest_seconds;
-
-                if is_pr {
-                    format!(
-                        "{} set {} logged. New PR with {} rest next.",
-                        exercise_name,
-                        set_number,
-                        format_duration(rest_seconds)
-                    )
-                } else {
-                    format!(
-                        "{} set {} logged. Rest {}.",
-                        exercise_name,
-                        set_number,
-                        format_duration(rest_seconds)
-                    )
-                }
-            };
-
-            state.selected_exercise_index = next_selected_index;
-            state.status_message = status_message;
+            if let Some(outcome) = complete_set_in_state(
+                &mut state,
+                exercise_idx,
+                set_idx,
+                &reps,
+                &weight,
+                &duration,
+            )? {
+                triggered_rest = outcome.triggered_rest;
+            }
             Ok(())
         })();
         with_partial_refresh(&weak, &state_for_complete, outcome, |ui, state| {
             refresh_workout(ui, state);
             refresh_status(ui, state);
+            refresh_workout_notification(ui, state);
         });
         if let Some(ui) = weak.upgrade() {
             if triggered_rest > 0 {
                 ui.set_active_rest_duration(triggered_rest);
                 ui.set_active_rest_timer(triggered_rest);
+                ui.set_active_rest_paused(false);
+                if let Ok(mut state) = state_for_complete.try_borrow_mut() {
+                    play_workout_alert(&state.settings, WorkoutAlert::RestStart);
+                    refresh_workout_notification(&ui, &mut state);
+                }
             }
         }
     });
@@ -1031,6 +1514,8 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             let workout = state.active_workout.take().context("no active workout")?;
             let summary = state.db.save_completed_workout(&workout)?;
             state.selected_exercise_index = 0;
+            state.last_completed_set = None;
+            state.last_rest_timer_value = 0;
             state.status_message = format!(
                 "Finished {} in {} with {:.0} total volume and {} PRs.",
                 summary.template_name,
@@ -1045,6 +1530,10 @@ fn wire_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) {
             refresh_workout(ui, state);
             refresh_stats(ui, state);
             refresh_status(ui, state);
+            ui.set_active_rest_timer(0);
+            ui.set_active_rest_duration(0);
+            ui.set_active_rest_paused(false);
+            cancel_workout_notification();
         });
     });
 
@@ -1623,9 +2112,7 @@ fn next_workout_label(schedule: &[models::ScheduleEntry]) -> SharedString {
 fn streak_label(recent_sessions: &[models::WorkoutSessionSummary]) -> SharedString {
     let mut unique_days = recent_sessions
         .iter()
-        .filter_map(|session| {
-            NaiveDate::parse_from_str(&session.finished_at[..10], "%Y-%m-%d").ok()
-        })
+        .filter_map(|session| parse_session_date(&session.finished_at))
         .collect::<Vec<_>>();
     unique_days.sort_unstable();
     unique_days.dedup();
@@ -1642,6 +2129,13 @@ fn streak_label(recent_sessions: &[models::WorkoutSessionSummary]) -> SharedStri
         }
     }
     format!("Streak: {} days", streak).into()
+}
+
+fn parse_session_date(stamp: &str) -> Option<NaiveDate> {
+    chrono::NaiveDateTime::parse_from_str(stamp, "%Y-%m-%d %H:%M")
+        .map(|stamp| stamp.date())
+        .or_else(|_| NaiveDate::parse_from_str(stamp.get(..10).unwrap_or(stamp), "%Y-%m-%d"))
+        .ok()
 }
 
 /// Creates a visually readable string demonstrating how many sets are completed vs total queued up.
@@ -1696,8 +2190,7 @@ fn week_progress_rows(
         .into_iter()
         .map(|(full, short)| {
             let session_for_day = recent_sessions.iter().find(|session| {
-                chrono::NaiveDateTime::parse_from_str(&session.finished_at, "%Y-%m-%d %H:%M")
-                    .ok()
+                parse_session_date(&session.finished_at)
                     .map(|stamp| stamp.format("%A").to_string().eq_ignore_ascii_case(full))
                     .unwrap_or(false)
             });

@@ -1,172 +1,209 @@
 # FastGTrack
 
-**FastGTrack** is an open-source gym tracker built around a simple idea: **training logs should feel instant**.
+**FastGTrack is a private, local-first gym tracker for people who want fast workout logging without accounts, feeds, subscriptions, or cloud sync.**
 
-No server sync. No waiting. No bloated feature soup. No distractions while you're trying to train.
+[![CI](https://github.com/GhostCodeByte/FastGTrack/actions/workflows/ci.yml/badge.svg)](https://github.com/GhostCodeByte/FastGTrack/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Privacy: local-first](https://img.shields.io/badge/privacy-local--first-16a34a.svg)](#privacy-first)
 
-A lot of fitness apps try to be everything at once: coach, social network, content platform, habit app, and subscription funnel. FastGTrack is intentionally trying to be the opposite: a **fast, focused tool for people who already know how they want to train** and just want to log it with as little friction as possible.
+FastGTrack is built around a simple rule: **your training data should stay yours**. The app stores workouts locally, avoids required accounts, and focuses on the core flow that matters in the gym: create a plan, start a session, log sets quickly, and review progress later.
 
-## Philosophy
+## Screenshots
 
-FastGTrack is built for lifters who want speed and clarity.
+These preview slots are intentionally kept in `docs/screenshots/` so releases can replace them with fresh Android screenshots without changing the README layout.
 
-That means:
+| Home | Workout | Planner | Stats |
+| --- | --- | --- | --- |
+| ![FastGTrack home preview](docs/screenshots/home.svg) | ![FastGTrack workout preview](docs/screenshots/workout.svg) | ![FastGTrack planner preview](docs/screenshots/planner.svg) | ![FastGTrack stats preview](docs/screenshots/stats.svg) |
 
-- **Local-first by default** - your training data lives on your device.
-- **Fast interaction** - logging sets and moving through a workout should feel immediate.
-- **Focused scope** - the app is for tracking training, not trying to replace your judgment.
-- **No fake complexity** - no feed, no fluff, no constant prompts trying to pull your attention away.
-- **Open source and open to feedback** - the project is meant to improve through real use, honest criticism, and community contributions.
+## Privacy First
 
-## Who it is for
+FastGTrack is intentionally designed like a private training notebook, not a social fitness platform.
 
-FastGTrack is **not primarily built for complete beginners**.
+- **No required account**: open the app and train.
+- **No intentional telemetry**: no analytics service is part of the app flow.
+- **No cloud sync requirement**: training data is stored locally in SQLite.
+- **No network-backed AI**: AI-assisted plan creation happens outside the app; FastGTrack imports local JSON files.
+- **Plain local exports**: exported JSON files are useful for backup and testing, but they contain private workout data and should be handled like personal records.
 
-It does not try to generate your entire fitness identity for you or tell you what your goals should be. Instead, it is aimed at people who already have a rough idea of how they want to train and want software that stays out of the way.
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and private-data handling notes.
 
-If you already know your split, your exercises, your sets, your reps, and your progression style, FastGTrack should help you get that into a clean workflow quickly.
+## Features
 
-## Why FastGTrack exists
+- **Workout templates**: build reusable routines with exercises, sets, reps, weight targets, rest times, timed sets, and assigned training days.
+- **Fast active sessions**: start a template from Home, complete sets, adjust actual reps/weight/duration, and finish the workout without leaving the training flow.
+- **Exercise library**: browse built-in exercises with muscle group, equipment, descriptions, and bundled exercise images where available.
+- **Progress tracking**: view recent workouts, monthly activity, volume, personal records, top exercises, PR progression, and plan usage.
+- **Local import/export**: export full backups, restore trusted backups, export training plans, and import additive training-plan JSON.
+- **Agent-friendly plan format**: create or refine a plan with ChatGPT or another tool, save valid JSON, and import it locally.
+- **Customizable defaults**: configure default set count, rep target, rest time, weight unit, and UI colors.
 
-Most gym apps feel overloaded.
+## What FastGTrack Is Not
 
-They often push:
+FastGTrack is not trying to become a coaching marketplace, content feed, habit app, or subscription funnel. It is for lifters who already have an idea of how they want to train and want software that stays out of the way.
 
-- coaching systems you didn't ask for,
-- social features you won't use mid-workout,
-- subscription upsells,
-- too many abstractions,
-- and slow workflows that make logging feel heavier than the actual training.
+Future features should preserve that scope: fast logging, local ownership, private data, and a focused gym workflow.
 
-FastGTrack exists because a gym tracker should first succeed at one thing:
+## Installation
 
-> helping you record your training with as little friction as possible.
+The Android APK is published through GitHub Releases when releases are available:
 
-Everything else is secondary.
+- [FastGTrack releases](https://github.com/GhostCodeByte/FastGTrack/releases)
 
-## AI / ChatGPT plan import
+The project is still early. If no release is attached yet, build from source with the Android instructions below.
 
-FastGTrack can import local training-plan JSON that you create yourself or generate with an assistant such as ChatGPT.
+## Build From Source
 
-The idea is simple:
+FastGTrack is built with:
 
-- you create or refine a training plan however you want,
-- you export it as FastGTrack JSON,
-- you place it in the app import folder,
-- and FastGTrack turns it into a local workout plan you can run in the gym.
+- **Rust** for app logic
+- **Slint** for the UI
+- **SQLite** via `rusqlite` for local storage
+- **Vercel/static HTML** for the training-plan JSON docs site
 
-FastGTrack is not trying to pretend it knows better than you. It should be a tool that helps you execute your plan quickly.
-
-The supported local JSON format is documented in [`docs/PLAN_JSON_FORMAT.md`](docs/PLAN_JSON_FORMAT.md). A static docs site for the same format lives in [`docs-site/`](docs-site/), including a machine-readable JSON Schema.
-
-## Built with strong direction, not autopilot
-
-This project is written largely with **Codex assistance**, but not without direction.
-
-The product decisions, workflow ideas, UX priorities, scope, and overall philosophy are still shaped intentionally. Codex helps speed up implementation, but it does **not** replace having a clear opinion about what the app should be.
-
-FastGTrack is opinionated on purpose:
-
-- speed matters,
-- friction matters,
-- focus matters,
-- and software should respect the moment you're actually training.
-
-## Open source and not planned for monetization
-
-FastGTrack is intended to stay:
-
-- **open source**,
-- **open to ideas**,
-- **open to contributions**,
-- and useful for people who want a better gym tracker without the usual bloat.
-
-I do **not** currently plan to monetize it.
-
-The goal is to build something genuinely useful first and keep the project accessible to people who care about a cleaner training experience.
-
-## Current status
-
-There is currently an **Android version** of FastGTrack available in this repository for testing and feedback.
-
-If you want to try it, suggest ideas, contribute code, or just give honest criticism, that would be genuinely appreciated.
-
-## Tech stack
-
-FastGTrack is currently built with:
-
-- **Rust** for application logic,
-- **Slint** for the UI,
-- **SQLite** for local storage.
-
-This project is designed around a local-first architecture rather than a server-backed sync model.
-
-## Development
-
-### Run locally
+### Desktop Development
 
 ```bash
 cargo run
 ```
 
-### Build checks
+### Checks
 
 ```bash
+cargo fmt --all -- --check
 cargo check
+npm run build
 ```
 
-### Android build
+The CI workflow runs formatting, Rust checks, and docs-site validation on Windows.
 
-There are helper scripts in `scripts/` for Android packaging:
+### Android APK
+
+Android packaging uses `cargo-apk` metadata from `Cargo.toml` and helper scripts in `scripts/`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-android-apk.ps1 -Target aarch64-linux-android
+```
+
+For emulator builds:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-android-apk.ps1 -Target x86_64-linux-android
 ```
 
-> Depending on your environment, Android SDK, Android NDK, Java, Rust targets, and PowerShell may need to be installed and configured.
+You need a working Rust toolchain, Android SDK, Android NDK, Java, and the required Rust Android target installed.
 
-## Import/export locations
+## Local Data And Files
 
-FastGTrack keeps its database in app-private storage. JSON exchange files use the Android app external data folder so you can push and pull them during testing:
+FastGTrack stores the app database in app-private storage. JSON exchange files use the app-specific external folder so they can be pushed and pulled during Android testing.
 
-- Plan imports: `/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/imports/`
-- Plan exports: `/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/exports/`
+```text
+/sdcard/Android/data/com.fastgtrack.app/files/FastGTrack/
+```
 
-The app imports the newest `.json` file in the import folder and exports files named `fastgtrack-plans-YYYYMMDD-HHMMSS.json`.
+Common subfolders:
+
+- `imports/`: training-plan JSON files to import
+- `exports/`: full backups and training-plan exports
+
+Important distinction:
+
+- **Training-plan exports** contain reusable plans and are better suited for sharing after review.
+- **Full app exports** contain settings, exercises, templates, workout sessions, session sets, and personal records. Treat them as private backups, not public examples.
+
+## Training Plan JSON
+
+FastGTrack can import training plans from local JSON files. The app does not call ChatGPT or any cloud service itself.
+
+Typical workflow:
+
+1. Create or refine a plan manually or with an assistant.
+2. Export it as FastGTrack training-plan JSON.
+3. Place the `.json` file in the Android import folder.
+4. Import it from FastGTrack settings.
+
+Docs:
+
+- [Training plan JSON format](docs/PLAN_JSON_FORMAT.md)
+- [Static docs site source](docs-site/)
+- [JSON Schema](docs-site/fastgtrack-plan.schema.json)
+
+Import behavior:
+
+- Uses `schema_version: 1`.
+- Imports are additive; existing workout history is not deleted.
+- Existing exercises are matched by name, case-insensitively.
+- Unknown exercises are created as local custom exercises.
+- Training-plan JSON files larger than 1 MB are rejected.
+
+## Project Layout
+
+```text
+src/                 Rust app logic, SQLite access, import/export, stats
+ui/                  Slint UI components and screens
+exercises/           Bundled exercise metadata and image assets
+icons/               Plan icons
+docs/                Markdown documentation
+docs-site/           Static training-plan JSON docs site and schema
+scripts/             Android build helpers
+.github/             CI, release workflow, issue and PR templates
+```
 
 ## Contributing
 
-Contributions, ideas, bug reports, and criticism are all welcome.
+Contributions are welcome, especially small focused improvements that make the app faster, clearer, more reliable, or easier to build.
 
-If you want to help, useful contributions include:
+Good first contribution areas:
 
-- improving the workout logging flow,
-- polishing the UX,
-- fixing bugs,
-- refining local-first storage and import/export flows,
-- improving Android usability,
-- and helping shape ChatGPT/import-based workout creation.
+- polish narrow Android UI issues such as clipping, spacing, and keyboard behavior
+- improve workout logging speed or active-session ergonomics
+- add tests around import/export validation and restore behavior
+- improve the training-plan JSON docs and examples
+- refine stats, PR detection, or plan usage summaries
+- improve build/release documentation and screenshots
 
-Before opening a pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md). Security and private-data handling notes are in [`SECURITY.md`](SECURITY.md). Asset and dataset notices are tracked in [`NOTICE.md`](NOTICE.md).
+Before opening a pull request:
 
-Release steps and signing requirements are documented in [`RELEASE.md`](RELEASE.md).
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Keep the change focused and explain the user-facing behavior.
+3. Avoid adding network sync, analytics, telemetry, accounts, or cloud dependencies without an explicit design discussion.
+4. Do not commit local databases, exports, keystores, `.env` files, build outputs, or private workout data.
+5. For UI changes, test narrow Android widths and check text clipping, button overlap, and keyboard behavior.
 
-## Roadmap direction
+Recommended verification:
 
-The exact roadmap will evolve, but the general direction is:
+```bash
+cargo fmt --all -- --check
+cargo check
+npm run build
+```
 
-- make workout tracking faster,
-- keep the UI focused,
-- improve plan creation/import,
-- preserve local-first ownership of data,
-- and avoid turning the app into a bloated all-in-one fitness platform.
+For Android/UI behavior, also install the APK on an emulator or device and smoke-test Home, Exercises, Planner, active Workout, Stats, Settings, JSON plan import, and JSON plan export.
 
-## Links
+## Security
 
-- **Repository:** <https://github.com/GhostCodeByte/FastGTrack>
-- **Android build / releases:** <https://github.com/GhostCodeByte/FastGTrack/releases>
-- **Training plan JSON docs:** see [`docs/PLAN_JSON_FORMAT.md`](docs/PLAN_JSON_FORMAT.md) and [`docs-site/`](docs-site/) until the public Vercel URL is linked.
+Please do not open public issues for vulnerabilities involving data loss, malicious imports, signing keys, or local file exposure. Use a private GitHub security advisory when available, or contact the maintainer through the repository owner profile.
+
+Details are in [SECURITY.md](SECURITY.md).
+
+## Releases
+
+Release preparation and signing requirements are documented in [RELEASE.md](RELEASE.md).
+
+Release hygiene matters for this project because the app handles private training data. Before publishing, verify that no signing keys, local databases, exports, imports, screenshots containing private data, or generated backups are staged.
+
+## Roadmap Direction
+
+The exact roadmap will evolve through real use, but the direction is stable:
+
+- make workout logging faster
+- keep data local and private
+- improve plan creation, import, and export
+- make progress review useful without becoming noisy
+- keep the app focused instead of turning it into an all-in-one fitness platform
 
 ## License
 
-FastGTrack is licensed under the MIT License. See [`LICENSE`](LICENSE).
+FastGTrack is licensed under the [MIT License](LICENSE).
+
+Bundled asset and dataset notices are tracked in [NOTICE.md](NOTICE.md).

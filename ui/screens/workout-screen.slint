@@ -12,6 +12,7 @@ export component WorkoutScreen inherits Rectangle {
     in property <bool> has-active-workout: false;
     in-out property <int> active-rest-timer: 0;
     in property <int> active-rest-duration: 0;
+    in-out property <bool> active-rest-paused: false;
     in property <int> current-exercise-index: 0;
 
     callback complete-set(int, int, string, string, string);
@@ -533,7 +534,7 @@ export component WorkoutScreen inherits Rectangle {
                                 property <int> m: root.active-rest-timer / 60;
                                 property <int> s: root.active-rest-timer - (m * 60);
                                 property <string> s_str: s < 10 ? "0\{s}" : "\{s}";
-                                text: "\{m}:\{s_str}";
+                                text: root.active-rest-paused ? "PAUSED  \{m}:\{s_str}" : "\{m}:\{s_str}";
                                 color: UiVars.ink;
                                 font-size: 14px;
                                 font-weight: 900;

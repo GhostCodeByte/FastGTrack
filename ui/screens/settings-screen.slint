@@ -152,9 +152,12 @@ component SettingsDropdownRow inherits Rectangle {
     in property <string> hint;
     in property <[string]> model;
     in-out property <string> value;
+    in property <length> dropdown-width: 124px;
+    in-out property <bool> dropdown-open: false;
 
-    height: 58px;
+    height: root.dropdown-open ? 50px + (root.model.length > 4 ? 152px : root.model.length * 38px) : 58px;
     background: transparent;
+    z: root.dropdown-open ? 100 : 0;
 
     SettingsDot {
         x: 12px;
@@ -164,7 +167,7 @@ component SettingsDropdownRow inherits Rectangle {
     Text {
         x: 28px;
         y: 9px;
-        width: parent.width - 126px;
+        width: parent.width - root.dropdown-width - 48px;
         height: 18px;
         text: root.label;
         color: UiVars.ink;
@@ -178,7 +181,7 @@ component SettingsDropdownRow inherits Rectangle {
     Text {
         x: 28px;
         y: 28px;
-        width: parent.width - 126px;
+        width: parent.width - root.dropdown-width - 48px;
         height: 20px;
         text: root.hint;
         color: UiVars.ink-muted;
@@ -189,12 +192,13 @@ component SettingsDropdownRow inherits Rectangle {
     }
 
     BrutalistDropdown {
-        x: parent.width - 90px;
+        x: parent.width - root.dropdown-width - 14px;
         y: 12px;
-        width: 76px;
+        width: root.dropdown-width;
         height: 34px;
         model: root.model;
         current-value <=> root.value;
+        is-open <=> root.dropdown-open;
     }
 }
 
@@ -483,13 +487,21 @@ export component SettingsScreen inherits Rectangle {
     in-out property <string> weight-unit;
     in-out property <string> set-count;
     in-out property <string> rep-target;
+    in-out property <string> workout-notifications;
+    in-out property <string> notification-detail;
+    in-out property <string> notification-actions;
+    in-out property <string> notification-sound;
+    in-out property <string> notification-vibration;
+    in-out property <string> notification-audio-focus;
     in property <string> last-export;
     in property <string> app-version;
     in property <string> schema-version;
+    in property <string> status-message;
 
     callback save-settings;
     callback reset-colors;
     callback reset-defaults;
+    callback reset-notification-defaults;
     callback apply-theme-live;
     callback export-all-data;
     callback import-latest-export;
@@ -498,6 +510,20 @@ export component SettingsScreen inherits Rectangle {
     callback reset-all-data;
 
     property <bool> light-mode-active: (root.background-color == "#EFEDE8" || root.background-color == "#efede8") && root.text-color == "#111111";
+    property <int> settings-page: 0; // 0=overview, 1=workout, 2=appearance, 3=data, 4=notifications
+    property <bool> notification-workout-open: false;
+    property <bool> notification-detail-open: false;
+    property <bool> notification-actions-open: false;
+    property <bool> notification-sound-open: false;
+    property <bool> notification-vibration-open: false;
+    property <bool> notification-music-open: false;
+    property <length> notification-dropdown-extra-height:
+        (root.notification-workout-open ? 68px : 0px)
+        + (root.notification-detail-open ? 106px : 0px)
+        + (root.notification-actions-open ? 144px : 0px)
+        + (root.notification-sound-open ? 144px : 0px)
+        + (root.notification-vibration-open ? 68px : 0px)
+        + (root.notification-music-open ? 106px : 0px);
 
     background: UiVars.screen-bg;
 
@@ -511,13 +537,171 @@ export component SettingsScreen inherits Rectangle {
             padding-bottom: 96px;
             spacing: 16px;
 
-            SettingsSectionHeading {
+            if root.settings-page == 0 : SettingsSectionHeading {
+                horizontal-stretch: 1;
+                title: "SETTINGS";
+                subtitle: "SECTIONS";
+            }
+
+            if root.settings-page == 0 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 211px;
+
+                VerticalBox {
+                    width: parent.width;
+                    height: parent.height;
+                    padding: 0;
+                    spacing: 0;
+
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Workout";
+                        detail: "Rest time, default sets, reps and weight unit.";
+                        pressed => { root.settings-page = 1; }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Notifications";
+                        detail: "Workout status, actions, sound and vibration.";
+                        pressed => { root.settings-page = 4; }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Appearance";
+                        detail: "Theme colors and display style.";
+                        pressed => { root.settings-page = 2; }
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Data";
+                        detail: "Backup, restore, plan import and export.";
+                        pressed => { root.settings-page = 3; }
+                    }
+                }
+            }
+
+            if root.settings-page == 4 : SettingsSectionHeading {
+                horizontal-stretch: 1;
+                title: "NOTIFICATIONS";
+                subtitle: "WORKOUT";
+            }
+
+            if root.settings-page == 4 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 53px;
+
+                SettingsActionRow {
+                    width: parent.width;
+                    label: "Back";
+                    detail: "Return to settings.";
+                    value: "BACK";
+                    pressed => { root.settings-page = 0; }
+                }
+            }
+
+            if root.settings-page == 4 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 412px + root.notification-dropdown-extra-height;
+
+                VerticalBox {
+                    width: parent.width;
+                    height: parent.height;
+                    padding: 0;
+                    spacing: 0;
+
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Workout notification";
+                        hint: "Keep status visible while training.";
+                        model: ["On", "Off"];
+                        value <=> root.workout-notifications;
+                        dropdown-width: 92px;
+                        dropdown-open <=> root.notification-workout-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Detail";
+                        hint: "Control how much is shown on lock screen.";
+                        model: ["Full", "Compact", "Private"];
+                        value <=> root.notification-detail;
+                        dropdown-width: 118px;
+                        dropdown-open <=> root.notification-detail-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Buttons";
+                        hint: "Choose which quick actions appear.";
+                        model: ["All", "Rep only", "Rest only", "Off"];
+                        value <=> root.notification-actions;
+                        dropdown-width: 128px;
+                        dropdown-open <=> root.notification-actions-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Sound";
+                        hint: "When FastGTrack should play an alert.";
+                        model: ["Off", "Rest start", "Rest end", "Start + end"];
+                        value <=> root.notification-sound;
+                        dropdown-width: 138px;
+                        dropdown-open <=> root.notification-sound-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Vibration";
+                        hint: "Haptic alert with the selected sound event.";
+                        model: ["On", "Off"];
+                        value <=> root.notification-vibration;
+                        dropdown-width: 92px;
+                        dropdown-open <=> root.notification-vibration-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsDropdownRow {
+                        horizontal-stretch: 1;
+                        label: "Music";
+                        hint: "Keep, duck or pause other audio for alerts.";
+                        model: ["Duck", "Keep", "Pause"];
+                        value <=> root.notification-audio-focus;
+                        dropdown-width: 112px;
+                        dropdown-open <=> root.notification-music-open;
+                    }
+                    SettingsDivider { horizontal-stretch: 1; }
+                    SettingsActionRow {
+                        horizontal-stretch: 1;
+                        label: "Reset notification defaults";
+                        detail: "Restore status, sound and action settings.";
+                        value: "RESET";
+                        pressed => { root.reset-notification-defaults(); }
+                    }
+                }
+            }
+
+            if root.settings-page == 1 : SettingsSectionHeading {
                 horizontal-stretch: 1;
                 title: "WORKOUT";
                 subtitle: "DEFAULTS";
             }
 
-            SettingsListCard {
+            if root.settings-page == 1 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 53px;
+
+                SettingsActionRow {
+                    width: parent.width;
+                    label: "Back";
+                    detail: "Return to settings.";
+                    value: "BACK";
+                    pressed => { root.settings-page = 0; }
+                }
+            }
+
+            if root.settings-page == 1 : SettingsListCard {
                 horizontal-stretch: 1;
                 height: 288px;
 
@@ -572,13 +756,26 @@ export component SettingsScreen inherits Rectangle {
                 }
             }
 
-            SettingsSectionHeading {
+            if root.settings-page == 2 : SettingsSectionHeading {
                 horizontal-stretch: 1;
                 title: "APPEARANCE";
                 subtitle: "LOOK & FEEL";
             }
 
-            SettingsListCard {
+            if root.settings-page == 2 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 53px;
+
+                SettingsActionRow {
+                    width: parent.width;
+                    label: "Back";
+                    detail: "Return to settings.";
+                    value: "BACK";
+                    pressed => { root.settings-page = 0; }
+                }
+            }
+
+            if root.settings-page == 2 : SettingsListCard {
                 horizontal-stretch: 1;
                 height: 312px;
 
@@ -640,13 +837,26 @@ export component SettingsScreen inherits Rectangle {
                 }
             }
 
-            SettingsSectionHeading {
+            if root.settings-page == 3 : SettingsSectionHeading {
                 horizontal-stretch: 1;
                 title: "DATA";
                 subtitle: "LOCAL FILES";
             }
 
-            SettingsListCard {
+            if root.settings-page == 3 : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 53px;
+
+                SettingsActionRow {
+                    width: parent.width;
+                    label: "Back";
+                    detail: "Return to settings.";
+                    value: "BACK";
+                    pressed => { root.settings-page = 0; }
+                }
+            }
+
+            if root.settings-page == 3 : SettingsListCard {
                 horizontal-stretch: 1;
                 height: 318px;
 
@@ -705,13 +915,13 @@ export component SettingsScreen inherits Rectangle {
                 }
             }
 
-            SettingsSectionHeading {
+            if root.settings-page == 0 : SettingsSectionHeading {
                 horizontal-stretch: 1;
                 title: "ABOUT";
                 subtitle: "LOCAL FIRST";
             }
 
-            SettingsListCard {
+            if root.settings-page == 0 : SettingsListCard {
                 horizontal-stretch: 1;
                 height: 99px;
 
@@ -735,7 +945,18 @@ export component SettingsScreen inherits Rectangle {
                 }
             }
 
-            SettingsListCard {
+            if root.status-message != "" : SettingsListCard {
+                horizontal-stretch: 1;
+                height: 49px;
+
+                SettingsInfoRow {
+                    width: parent.width;
+                    label: "STATUS";
+                    value: root.status-message;
+                }
+            }
+
+            if root.settings-page == 1 || root.settings-page == 2 || root.settings-page == 4 : SettingsListCard {
                 horizontal-stretch: 1;
                 height: 54px;
 

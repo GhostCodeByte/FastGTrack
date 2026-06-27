@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720" role="img" aria-label="FastGTrack home screen preview placeholder">
+  <rect width="360" height="720" rx="34" fill="#151719"/>
+  <rect x="18" y="18" width="324" height="684" rx="28" fill="#efede8"/>
+  <text x="36" y="68" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#151719">FastGTrack</text>
+  <text x="36" y="96" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Private workout log</text>
+  <rect x="36" y="124" width="288" height="124" rx="18" fill="#f2cf00"/>
+  <text x="56" y="164" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#151719">Next workout</text>
+  <text x="56" y="194" font-family="Arial, sans-serif" font-size="15" fill="#151719">Push Day Hypertrophy</text>
+  <rect x="56" y="210" width="114" height="20" rx="10" fill="#151719" opacity=".16"/>
+  <rect x="36" y="276" width="288" height="82" rx="14" fill="#ffffff"/>
+  <text x="56" y="308" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#151719">Recent session</text>
+  <text x="56" y="334" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Bench, rows, shoulders</text>
+  <rect x="36" y="376" width="288" height="82" rx="14" fill="#ffffff"/>
+  <text x="56" y="408" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#151719">Weekly progress</text>
+  <circle cx="64" cy="436" r="8" fill="#f2cf00"/>
+  <circle cx="96" cy="436" r="8" fill="#f2cf00"/>
+  <circle cx="128" cy="436" r="8" fill="#d5d2ca"/>
+  <circle cx="160" cy="436" r="8" fill="#d5d2ca"/>
+  <circle cx="192" cy="436" r="8" fill="#d5d2ca"/>
+  <rect x="36" y="620" width="288" height="46" rx="23" fill="#151719"/>
+  <text x="100" y="649" font-family="Arial, sans-serif" font-size="13" fill="#ffffff">Home  Exercises  Stats</text>
+</svg>

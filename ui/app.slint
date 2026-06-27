@@ -37,9 +37,10 @@ export component MainWindow inherits Window {
         running: root.has-active-workout || root.active-rest-timer > 0;
         triggered => {
             root.animation-tick = !root.animation-tick;
-            if (root.active-rest-timer > 0) {
+            if (root.active-rest-timer > 0 && !root.active-rest-paused) {
                 root.active-rest-timer -= 1;
             }
+            root.runtime-tick();
         }
     }
 
@@ -94,6 +95,7 @@ export component MainWindow inherits Window {
     in property <bool> has-active-workout: false;
     in-out property <int> active-rest-timer: 0;
     in property <int> active-rest-duration: 0;
+    in-out property <bool> active-rest-paused: false;
     in property <int> current-exercise-index: 0;
 
     /// Two-way bound data models syncing user input back to the backend layer.
@@ -113,6 +115,12 @@ export component MainWindow inherits Window {
     in-out property <string> settings-weight-unit: "Kg";
     in-out property <string> settings-set-count: "3";
     in-out property <string> settings-rep-target: "8";
+    in-out property <string> settings-workout-notifications: "On";
+    in-out property <string> settings-notification-detail: "Full";
+    in-out property <string> settings-notification-actions: "All";
+    in-out property <string> settings-notification-sound: "Rest end";
+    in-out property <string> settings-notification-vibration: "On";
+    in-out property <string> settings-notification-audio-focus: "Duck";
     in property <string> settings-last-export: "No export yet";
     in property <string> settings-app-version: "0.0.0";
     in property <string> settings-schema-version: "1";
@@ -141,6 +149,8 @@ export component MainWindow inherits Window {
     callback save-settings();
     callback reset-colors();
     callback reset-defaults();
+    callback reset-notification-defaults();
+    callback runtime-tick();
     callback apply-theme-live();
     callback export-all-data();
     callback import-latest-export();
@@ -356,13 +366,21 @@ export component MainWindow inherits Window {
                 weight-unit <=> root.settings-weight-unit;
                 set-count <=> root.settings-set-count;
                 rep-target <=> root.settings-rep-target;
+                workout-notifications <=> root.settings-workout-notifications;
+                notification-detail <=> root.settings-notification-detail;
+                notification-actions <=> root.settings-notification-actions;
+                notification-sound <=> root.settings-notification-sound;
+                notification-vibration <=> root.settings-notification-vibration;
+                notification-audio-focus <=> root.settings-notification-audio-focus;
                 last-export: root.settings-last-export;
                 app-version: root.settings-app-version;
                 schema-version: root.settings-schema-version;
+                status-message: root.status-message;
 
                 save-settings => { root.save-settings(); }
                 reset-colors => { root.reset-colors(); }
                 reset-defaults => { root.reset-defaults(); }
+                reset-notification-defaults => { root.reset-notification-defaults(); }
                 apply-theme-live => { root.apply-theme-live(); }
                 export-all-data => { root.export-all-data(); }
                 import-latest-export => { root.import-latest-export(); }
@@ -523,6 +541,7 @@ export component MainWindow inherits Window {
             has-active-workout: root.has-active-workout;
             active-rest-timer <=> root.active-rest-timer;
             active-rest-duration: root.active-rest-duration;
+            active-rest-paused <=> root.active-rest-paused;
             current-exercise-index: root.current-exercise-index;
 
             complete-set(exercise-index, set-index, reps, weight, duration) => {

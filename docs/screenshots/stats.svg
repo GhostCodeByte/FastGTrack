@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720" role="img" aria-label="FastGTrack stats screen preview placeholder">
+  <rect width="360" height="720" rx="34" fill="#151719"/>
+  <rect x="18" y="18" width="324" height="684" rx="28" fill="#efede8"/>
+  <text x="36" y="68" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#151719">Progress</text>
+  <text x="36" y="96" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Local stats from your workout log</text>
+  <rect x="36" y="124" width="132" height="92" rx="14" fill="#ffffff"/>
+  <text x="56" y="158" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#151719">12</text>
+  <text x="56" y="184" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">workouts</text>
+  <rect x="192" y="124" width="132" height="92" rx="14" fill="#ffffff"/>
+  <text x="212" y="158" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#151719">8</text>
+  <text x="212" y="184" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">new PRs</text>
+  <rect x="36" y="246" width="288" height="132" rx="14" fill="#ffffff"/>
+  <text x="56" y="280" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#151719">Volume trend</text>
+  <rect x="62" y="332" width="26" height="24" fill="#d5d2ca"/>
+  <rect x="102" y="308" width="26" height="48" fill="#f2cf00"/>
+  <rect x="142" y="286" width="26" height="70" fill="#f2cf00"/>
+  <rect x="182" y="318" width="26" height="38" fill="#d5d2ca"/>
+  <rect x="222" y="274" width="26" height="82" fill="#f2cf00"/>
+  <rect x="36" y="404" width="288" height="136" rx="14" fill="#ffffff"/>
+  <text x="56" y="438" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#151719">Top exercises</text>
+  <text x="56" y="470" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Bench Press</text>
+  <text x="56" y="498" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Cable Row</text>
+  <text x="56" y="526" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">Squat</text>
+  <rect x="36" y="620" width="288" height="46" rx="23" fill="#151719"/>
+  <text x="102" y="649" font-family="Arial, sans-serif" font-size="13" fill="#ffffff">Private local history</text>
+</svg>

@@ -13,6 +13,7 @@ static STORAGE_DIR_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
 static FILE_EXCHANGE_DIR_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppSettings {
     pub accent_color: String,
     pub background_color: String,
@@ -21,6 +22,12 @@ pub struct AppSettings {
     pub default_weight_unit: String,
     pub default_set_count: i32,
     pub default_rep_target: i32,
+    pub workout_notifications: bool,
+    pub notification_detail: String,
+    pub notification_actions: String,
+    pub notification_sound: String,
+    pub notification_vibration: bool,
+    pub notification_audio_focus: String,
 }
 
 impl Default for AppSettings {
@@ -33,6 +40,12 @@ impl Default for AppSettings {
             default_weight_unit: "Kg".into(),
             default_set_count: 3,
             default_rep_target: 8,
+            workout_notifications: true,
+            notification_detail: "Full".into(),
+            notification_actions: "All".into(),
+            notification_sound: "Rest end".into(),
+            notification_vibration: true,
+            notification_audio_focus: "Duck".into(),
         }
     }
 }

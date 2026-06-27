@@ -21,6 +21,7 @@ thiserror = "2.0.17"
 slint = { version = "1.15.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
 slint = { version = "1.15.1", default-features = false, features = ["std", "backend-android-activity-06", "renderer-femtovg", "renderer-software", "compat-1-2"] }
 
 [build-dependencies]
@@ -49,3 +50,9 @@ launch_mode = "singleTop"
 exported = true
 resizeable_activity = true
 config_changes = "orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.POST_NOTIFICATIONS"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.VIBRATE"

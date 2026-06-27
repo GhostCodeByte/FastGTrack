@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720" role="img" aria-label="FastGTrack workout screen preview placeholder">
+  <rect width="360" height="720" rx="34" fill="#151719"/>
+  <rect x="18" y="18" width="324" height="684" rx="28" fill="#efede8"/>
+  <text x="36" y="68" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#151719">Active session</text>
+  <text x="36" y="96" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">8 / 15 sets complete</text>
+  <rect x="36" y="124" width="288" height="10" rx="5" fill="#d5d2ca"/>
+  <rect x="36" y="124" width="154" height="10" rx="5" fill="#f2cf00"/>
+  <rect x="36" y="162" width="288" height="138" rx="14" fill="#ffffff"/>
+  <text x="56" y="196" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#151719">Bench Press</text>
+  <text x="56" y="222" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">3 sets - 120s rest</text>
+  <rect x="56" y="244" width="62" height="34" rx="10" fill="#f2cf00"/>
+  <rect x="132" y="244" width="62" height="34" rx="10" fill="#ebe8df"/>
+  <rect x="208" y="244" width="62" height="34" rx="10" fill="#ebe8df"/>
+  <rect x="36" y="322" width="288" height="138" rx="14" fill="#ffffff"/>
+  <text x="56" y="356" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#151719">Incline Dumbbell</text>
+  <text x="56" y="382" font-family="Arial, sans-serif" font-size="13" fill="#5f625c">10 reps - 32.5 kg</text>
+  <rect x="56" y="404" width="214" height="34" rx="10" fill="#151719"/>
+  <text x="112" y="426" font-family="Arial, sans-serif" font-size="13" fill="#ffffff">Complete set</text>
+  <rect x="36" y="620" width="288" height="46" rx="23" fill="#8e2424"/>
+  <text x="134" y="649" font-family="Arial, sans-serif" font-size="13" fill="#ffffff">Finish workout</text>
+</svg>
